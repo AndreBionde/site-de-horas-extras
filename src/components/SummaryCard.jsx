@@ -18,6 +18,7 @@ import {
  * - Ícone temático baseado no contexto
  * - Subtítulo opcional para informações complementares
  * - Sistema de cores dinâmico (positivo/negativo/neutro)
+ * - Suporte completo a tema claro/escuro
  *
  * @component
  * @param {Object} props - Propriedades do componente
@@ -51,63 +52,18 @@ export const SummaryCard = ({ title, value, type, icon, subtitle }) => {
     }
   };
 
-  /**
-   * Define a cor da borda superior baseada no tipo
-   */
-  const getBorderColor = () => {
-    switch (type) {
-      case "positive":
-        return "#10b981"; // Verde para resultados positivos
-      case "negative":
-        return "#ef4444"; // Vermelho para resultados negativos
-      default:
-        return "#6b7280"; // Cinza para valores neutros
-    }
-  };
-
-  /**
-   * Define a cor do texto do valor principal
-   */
-  const getValueColor = () => {
-    switch (type) {
-      case "positive":
-        return "#34d399";
-      case "negative":
-        return "#f87171";
-      default:
-        return "rgba(255,255,255,0.9)";
-    }
-  };
-
   return (
-    <div
-      className={`summary-card ${type}`}
-      style={{
-        borderTopColor: getBorderColor(),
-      }}
-    >
+    <div className={`summary-card ${type}`}>
       <div className="summary-content">
         {/* Seção de texto */}
         <div className="summary-text">
-          <h3 className="summary-title">{title}</h3>
-          <p
-            className={`summary-value ${type}`}
-            style={{ color: getValueColor() }}
-          >
-            {value}
-          </p>
+          <h3>{title}</h3>
+          <p className={type}>{value}</p>
           {subtitle && <span className="summary-subtitle">{subtitle}</span>}
         </div>
 
         {/* Seção do ícone */}
-        <div
-          className={`summary-icon ${type}`}
-          style={{
-            color: getBorderColor(),
-          }}
-        >
-          {getIcon()}
-        </div>
+        <div className={`summary-icon ${type}`}>{getIcon()}</div>
       </div>
     </div>
   );

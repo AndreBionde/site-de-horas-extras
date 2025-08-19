@@ -179,12 +179,11 @@ export const DateUtils = {
       }
       
       // Calcular diferença em milissegundos
-      const diferencaMs = saidaDate.getTime() - entradaDate.getTime();
+      let diferencaMs = saidaDate.getTime() - entradaDate.getTime();
       
       // Validar ordem cronológica: saída deve ser posterior à entrada
       if (diferencaMs < 0) {
-        console.warn('⚠️ Horário de saída anterior à entrada:', { entrada, saida });
-        return 0;
+        diferencaMs += 24 * 60 * 60 * 1000;
       }
       
       // Converter milissegundos para minutos (arredondar para baixo)
@@ -369,34 +368,22 @@ export const DateUtils = {
         };
       }
       
-      // Validar ordem cronológica
-      if (saidaDate <= entradaDate) {
-        return { 
-          valido: false, 
-          mensagem: 'Horário de saída deve ser posterior ao de entrada' 
-        };
+      let diferencaMs = saidaDate.getTime() - entradaDate.getTime();
+
+      if (diferencaMs < 0) {
+        diferencaMs += 24 * 60 * 60 * 1000;
       }
       
-      // Calcular duração para validações adicionais
-      const horasTrabalhadas = DateUtils.calcularHorasTrabalhadas(entrada, saida);
-      
-      // Validar jornada máxima razoável (12 horas)
-      if (horasTrabalhadas > 12 * 60) {
-        return { 
-          valido: false, 
-          mensagem: 'Jornada superior a 12 horas - verifique os horários' 
-        };
-      }
-      
-      // Validar jornada mínima suspeita (menos de 30 min)
-      if (horasTrabalhadas < 30) {
-        return { 
-          valido: false, 
-          mensagem: 'Jornada muito curta (menos de 30 minutos) - possível erro' 
-        };
-      }
-      
-      return { valido: true, mensagem: '' };
+      const minutos = Math.floor(diferencaMs / (1000 * 60));
+
+    if (minutos > 12 * 60) {
+      return { valido: false, mensagem: 'Jornada superior a 12h - verifique os horários' };
+    }
+    if (minutos < 30) {
+      return { valido: false, mensagem: 'Jornada muito curta (menos de 30 minutos)' };
+    }
+
+    return { valido: true, mensagem: '' };
       
     } catch (error) {
       console.error('❌ Erro na validação de horários:', error);

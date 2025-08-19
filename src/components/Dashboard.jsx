@@ -96,6 +96,7 @@ const useScreenSize = () => {
  * - Responsividade completa para dispositivos móveis
  * - Sistema de insights automáticos baseado nos dados
  * - Controles dinâmicos para alternar visualizações
+ * - Suporte completo a tema claro/escuro
  *
  * @component
  * @param {Object} props - Propriedades do componente
@@ -161,12 +162,13 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
 
   const tooltipConfig = {
     contentStyle: {
-      backgroundColor: "rgba(0,0,0,0.9)",
-      border: "1px solid rgba(255,255,255,0.2)",
+      backgroundColor: "var(--bg-card)",
+      border: "1px solid var(--border-color)",
       borderRadius: "8px",
-      color: "white",
+      color: "var(--text-primary)",
       fontSize: isSmall ? "12px" : "14px",
       padding: isSmall ? "8px" : "12px",
+      backdropFilter: "var(--backdrop-blur-light)",
     },
     formatter: (value, name) => [
       typeof value === "number" ? `${value.toFixed(2)}h` : value,
@@ -183,11 +185,11 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
 
   const gridConfig = {
     strokeDasharray: "3 3",
-    stroke: "rgba(255,255,255,0.1)",
+    stroke: "var(--border-color)",
   };
 
   const axisConfig = {
-    stroke: "rgba(255,255,255,0.7)",
+    stroke: "var(--text-secondary)",
     fontSize: isSmall ? 10 : 12,
   };
 
@@ -195,7 +197,7 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
     ...axisConfig,
     tick: {
       fontSize: isExtraSmall ? 8 : isSmall ? 9 : 10,
-      fill: "rgba(255,255,255,0.7)",
+      fill: "var(--text-secondary)",
     },
     tickFormatter: (value) => {
       if (typeof value === "string" && value.includes("/")) {
@@ -214,7 +216,7 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
     ...axisConfig,
     tick: {
       fontSize: isExtraSmall ? 8 : isSmall ? 9 : 10,
-      fill: "rgba(255,255,255,0.7)",
+      fill: "var(--text-secondary)",
     },
     width: isSmall ? 30 : 40,
   };
@@ -375,7 +377,7 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
               fill="#8884d8"
               dataKey="value"
               strokeWidth={2}
-              stroke="rgba(255,255,255,0.2)"
+              stroke="var(--border-color)"
             >
               {dadosPizza.map((entry, index) => (
                 <Cell key={`cell-${index}`} fill={entry.fill} />
@@ -397,6 +399,7 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
                 wrapperStyle={{
                   fontSize: "12px",
                   paddingTop: "10px",
+                  color: "var(--text-primary)",
                 }}
               />
             )}
@@ -422,7 +425,7 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
 
     if (resumo?.percentualCumprido >= 100) {
       insights.push(
-        <div key="meta-atingida" style={{ color: CORES.success }}>
+        <div key="meta-atingida" className="insight insight-positive">
           ✅ {isSmall ? "Meta atingida!" : "Parabéns! Você atingiu"}{" "}
           {!isSmall &&
             `${NumberUtils.formatarDecimal(
@@ -435,7 +438,7 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
 
     if (resumo?.percentualCumprido < 90) {
       insights.push(
-        <div key="meta-baixa" style={{ color: CORES.warning }}>
+        <div key="meta-baixa" className="insight insight-warning">
           ⚠️ {isSmall ? "Abaixo da meta:" : "Atenção: Você está com"}{" "}
           {NumberUtils.formatarDecimal(resumo.percentualCumprido, 1)}%{" "}
           {!isSmall && "da meta mensal"}
@@ -445,7 +448,7 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
 
     if (resumo?.saldoFinal > 0) {
       insights.push(
-        <div key="saldo-positivo" style={{ color: CORES.success }}>
+        <div key="saldo-positivo" className="insight insight-positive">
           📈 {isSmall ? "Crédito:" : "Saldo positivo:"}{" "}
           {DateUtils.formatarMinutos
             ? DateUtils.formatarMinutos(resumo.saldoFinal)
@@ -457,7 +460,7 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
 
     if (resumo?.saldoFinal < 0) {
       insights.push(
-        <div key="saldo-negativo" style={{ color: CORES.danger }}>
+        <div key="saldo-negativo" className="insight insight-negative">
           📉 {isSmall ? "Débito:" : "Saldo negativo:"}{" "}
           {DateUtils.formatarMinutos
             ? DateUtils.formatarMinutos(Math.abs(resumo.saldoFinal))
@@ -470,7 +473,7 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
     }
 
     insights.push(
-      <div key="media-diaria">
+      <div key="media-diaria" className="insight insight-neutral">
         📅 {isSmall ? "Média:" : "Média diária:"}{" "}
         {NumberUtils.formatarMediaDiaria(
           resumo?.horasTrabalhadasTotal || 0,
@@ -524,16 +527,7 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
         >
           {/* Layout responsivo para controles */}
           {isExtraSmall ? (
-            <div
-              style={{
-                display: "flex",
-                overflowX: "auto",
-                gap: "0.5rem",
-                paddingBottom: "0.5rem",
-                scrollbarWidth: "none",
-                msOverflowStyle: "none",
-              }}
-            >
+            <div className="dashboard-controls-mobile">
               {tiposGrafico.map((grafico) => (
                 <button
                   key={grafico.id}
@@ -594,38 +588,13 @@ export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
 
       {/* Legenda para gráfico de pizza em telas pequenas */}
       {graficoAtivo === "pizza" && isSmall && dadosPizza.length > 0 && (
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "0.5rem",
-            justifyContent: "center",
-            marginBottom: "1rem",
-            padding: "0.75rem",
-            background: "rgba(15, 23, 42, 0.6)",
-            borderRadius: "0.75rem",
-            border: "1px solid rgba(148, 163, 184, 0.2)",
-          }}
-        >
+        <div className="pie-legend-mobile">
           {dadosPizza.map((item, index) => (
-            <div
-              key={index}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.375rem",
-                fontSize: "0.75rem",
-                color: "#e2e8f0",
-                fontWeight: "600",
-              }}
-            >
+            <div key={index} className="pie-legend-item">
               <div
+                className="pie-legend-color"
                 style={{
-                  width: "12px",
-                  height: "12px",
-                  borderRadius: "50%",
                   backgroundColor: item.fill,
-                  flexShrink: 0,
                 }}
               />
               {item.name}
