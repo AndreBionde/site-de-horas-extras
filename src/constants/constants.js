@@ -17,13 +17,6 @@
  * 
  * @constant {number}
  * @default 420 (7 horas × 60 minutos)
- * 
- * @example
- * // Para alterar para 8 horas:
- * export const JORNADA_PADRAO = 8 * 60; // 480 minutos
- * 
- * // Para jornada de 6 horas:
- * export const JORNADA_PADRAO = 6 * 60; // 360 minutos
  */
 export const JORNADA_PADRAO = 7 * 60;
 
@@ -35,14 +28,6 @@ export const JORNADA_PADRAO = 7 * 60;
  * 
  * @constant {Array<Object>}
  * @readonly
- * 
- * @property {string} id - Identificador único da escala
- * @property {string} nome - Nome amigável da escala
- * @property {string} descricao - Descrição detalhada da escala
- * @property {number} horasPorDia - Horas por dia em minutos
- * @property {Array<number>} diasUteis - Dias da semana trabalhados (0=Dom, 1=Seg...)
- * @property {number} horasSemana - Total de horas por semana
- * @property {boolean} [personalizavel] - Se permite personalização
  */
 export const ESCALAS_TRABALHO = [
   {
@@ -51,7 +36,9 @@ export const ESCALAS_TRABALHO = [
     descricao: 'Segunda a Sexta, 8 horas por dia',
     horasPorDia: 8 * 60,
     diasUteis: [1, 2, 3, 4, 5], // Segunda a Sexta
-    horasSemana: 40
+    horasSemana: 40,
+    temIntervalo: true,
+    intervaloMinutos: 60 // 1 hora de almoço
   },
   {
     id: 'escala_6x1_7h',
@@ -59,7 +46,9 @@ export const ESCALAS_TRABALHO = [
     descricao: 'Segunda a Sábado, 7 horas por dia',
     horasPorDia: 7 * 60,
     diasUteis: [1, 2, 3, 4, 5, 6], // Segunda a Sábado
-    horasSemana: 42
+    horasSemana: 42,
+    temIntervalo: true,
+    intervaloMinutos: 60 // 1 hora de almoço
   },
   {
     id: 'escala_5x2_6h',
@@ -67,15 +56,40 @@ export const ESCALAS_TRABALHO = [
     descricao: 'Segunda a Sexta, 6 horas por dia',
     horasPorDia: 6 * 60,
     diasUteis: [1, 2, 3, 4, 5], // Segunda a Sexta
-    horasSemana: 30
+    horasSemana: 30,
+    temIntervalo: false,
+    intervaloMinutos: 0 // Sem intervalo
+  },
+  {
+    id: 'escala_12x36',
+    nome: '12x36 - Plantão',
+    descricao: 'Plantão de 12 horas com 36h de descanso',
+    horasPorDia: 12 * 60,
+    diasUteis: [1, 2, 3, 4, 5, 6, 0], // Todos os dias (plantão)
+    horasSemana: 36, // Média semanal considerando os dias de folga
+    temIntervalo: true,
+    intervaloMinutos: 60 // 1 hora de descanso
+  },
+  {
+    id: 'escala_noturna',
+    nome: 'Noturno - 8h',
+    descricao: 'Turno noturno com adicional',
+    horasPorDia: 8 * 60,
+    diasUteis: [1, 2, 3, 4, 5], // Segunda a Sexta
+    horasSemana: 40,
+    temIntervalo: true,
+    intervaloMinutos: 60,
+    turnoNoturno: true // Flag para identificar turno noturno
   },
   {
     id: 'escala_personalizada',
     nome: 'Personalizada',
     descricao: 'Configurar horários personalizados',
-    horasPorDia: 7 * 60, // padrão
-    diasUteis: [1, 2, 3, 4, 5, 6], // padrão
-    horasSemana: 42,
+    horasPorDia: 8 * 60, // padrão inicial
+    diasUteis: [1, 2, 3, 4, 5], // padrão inicial
+    horasSemana: 40,
+    temIntervalo: true,
+    intervaloMinutos: 60,
     personalizavel: true
   }
 ];
@@ -88,18 +102,28 @@ export const ESCALAS_TRABALHO = [
  */
 export const ESCALA_PADRAO = 'escala_6x1_7h';
 
+/**
+ * Opções de intervalo disponíveis (em minutos)
+ * 
+ * @constant {Array<Object>}
+ * @readonly
+ */
+export const OPCOES_INTERVALO = [
+  { valor: 0, label: 'Sem intervalo' },
+  { valor: 15, label: '15 minutos' },
+  { valor: 30, label: '30 minutos' },
+  { valor: 45, label: '45 minutos' },
+  { valor: 60, label: '1 hora' },
+  { valor: 90, label: '1h30min' },
+  { valor: 120, label: '2 horas' }
+];
+
 // ===============================
 // CONFIGURAÇÕES DE CALENDÁRIO
 // ===============================
 
 /**
  * Lista ordenada dos meses do ano em português brasileiro
- * 
- * Utilizada em seletores de período e formatação de datas.
- * O índice corresponde ao mês JavaScript (Janeiro = 0).
- * 
- * @constant {Array<string>}
- * @readonly
  */
 export const MESES = [
   'Janeiro',    // índice 0
@@ -118,11 +142,6 @@ export const MESES = [
 
 /**
  * Versões abreviadas dos meses (3 caracteres)
- * 
- * Útil para interfaces compactas ou gráficos com espaço limitado.
- * 
- * @constant {Array<string>}
- * @readonly
  */
 export const MESES_ABREV = [
   'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
@@ -135,22 +154,6 @@ export const MESES_ABREV = [
 
 /**
  * Paleta de cores padronizada para gráficos e interface
- * 
- * Cores consistentes em toda a aplicação garantem:
- * - Identidade visual coesa
- * - Melhor UX com significados consistentes
- * - Facilidade de manutenção e personalização
- * - Acessibilidade com contraste adequado
- * 
- * @constant {Object}
- * @readonly
- * 
- * @property {string} primary - Cor principal da aplicação (azul)
- * @property {string} success - Cor para indicar sucesso/positivo (verde)
- * @property {string} warning - Cor para alertas/atenção (amarelo/laranja)
- * @property {string} danger - Cor para erros/negativo (vermelho)
- * @property {string} info - Cor informativa (azul claro)
- * @property {string} neutral - Cor neutra para textos secundários (cinza)
  */
 export const CORES = {
   // Cor primária - utilizada em elementos principais da interface
@@ -175,30 +178,11 @@ export const CORES = {
 
 /**
  * Configuração padrão dos dias da semana considerados úteis
- * 
- * Array com os índices dos dias da semana que são considerados
- * dias úteis para cálculo de jornada esperada por padrão.
- * 
- * JavaScript: 0=Domingo, 1=Segunda, 2=Terça, 3=Quarta, 4=Quinta, 5=Sexta, 6=Sábado
- * 
- * @constant {Array<number>}
- * @default [1, 2, 3, 4, 5, 6] (Segunda a Sábado)
- * 
- * @example
- * // Para incluir domingos como dia útil:
- * export const DIAS_UTEIS = [0, 1, 2, 3, 4, 5, 6];
- * 
- * // Para trabalhar apenas de segunda a sexta:
- * export const DIAS_UTEIS = [1, 2, 3, 4, 5];
- * 
  */
 export const DIAS_UTEIS = [1, 2, 3, 4, 5, 6]; // Segunda a Sábado
 
 /**
  * Nomes completos dos dias da semana em português brasileiro
- * 
- * @constant {Array<string>}
- * @readonly
  */
 export const DIAS_SEMANA = [
   'Domingo',    // índice 0
@@ -212,9 +196,6 @@ export const DIAS_SEMANA = [
 
 /**
  * Versões abreviadas dos dias da semana
- * 
- * @constant {Array<string>}
- * @readonly
  */
 export const DIAS_SEMANA_ABREV = [
   'Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'
@@ -226,18 +207,6 @@ export const DIAS_SEMANA_ABREV = [
 
 /**
  * Chaves padronizadas para localStorage
- * 
- * Centraliza as chaves para evitar conflitos, facilitar mudanças
- * e garantir consistência no armazenamento local.
- * 
- * @constant {Object}
- * @readonly
- * 
- * @property {string} REGISTROS - Dados principais dos registros de ponto
- * @property {string} CONFIGURACOES - Configurações personalizadas do usuário  
- * @property {string} ESCALA_TRABALHO - Escala de trabalho selecionada
- * @property {string} CACHE_CALCULOS - Cache de cálculos pesados
- * @property {string} VERSAO_DADOS - Versão dos dados para migrations
  */
 export const STORAGE_KEYS = {
   // Dados principais - registros de entrada/saída
@@ -247,7 +216,10 @@ export const STORAGE_KEYS = {
   CONFIGURACOES: 'configuracoesHorasExtras',
   
   // Escala de trabalho ativa
-  ESCALA_TRABALHO: 'escalaTrabalhoSelecionada'
+  ESCALA_TRABALHO: 'escalaTrabalhoSelecionada',
+  
+  // Configurações de escala personalizada
+  ESCALA_PERSONALIZADA: 'escalaPersonalizada'
 };
 
 // ===============================
@@ -256,22 +228,15 @@ export const STORAGE_KEYS = {
 
 /**
  * Mensagens padronizadas de feedback para o usuário
- * 
- * Centraliza todos os textos da interface para facilitar:
- * - Internacionalização (i18n) futura
- * - Manutenção da consistência textual
- * - Personalização de mensagens
- * - Correções ortográficas centralizadas
- * 
- * @constant {Object}
- * @readonly
  */
 export const MENSAGENS = {
   /**
    * Mensagens de confirmação - ações irreversíveis
    */
   CONFIRMACAO: {
-    ALTERAR_ESCALA: 'Alterar a escala de trabalho irá recalcular todas as métricas. Confirma ?',
+    ALTERAR_ESCALA: 'Alterar a escala de trabalho irá recalcular todas as métricas. Confirma?',
+    EXCLUIR_REGISTRO: 'Tem certeza que deseja excluir este registro? Esta ação não pode ser desfeita.',
+    LIMPAR_TODOS: 'ATENÇÃO: Todos os registros serão perdidos permanentemente. Tem certeza absoluta?'
   },
   
   /**
@@ -279,17 +244,25 @@ export const MENSAGENS = {
    */
   ALERTA: {
     LIMITE_DIAS: 'Você já registrou {current} de {max} dias úteis possíveis para este mês.',
+    HORARIO_INVALIDO: 'Horários inválidos detectados. Verifique entrada e saída.',
+    JORNADA_LONGA: 'Jornada muito longa detectada. Verifique os horários.',
+    CAMPOS_OBRIGATORIOS: 'Preencha todos os campos obrigatórios.'
+  },
+
+  /**
+   * Mensagens de sucesso
+   */
+  SUCESSO: {
+    DADOS_SALVOS: 'Dados salvos com sucesso!',
+    ESCALA_ALTERADA: 'Escala de trabalho alterada com sucesso!',
+    PDF_GERADO: 'Relatório PDF gerado com sucesso!',
+    CSV_EXPORTADO: 'Dados exportados em CSV com sucesso!',
+    CSV_IMPORTADO: 'Dados importados com sucesso!'
   }
 };
 
 /**
  * Tooltips e textos de ajuda contextuais
- * 
- * Textos explicativos que aparecem ao passar o mouse sobre elementos,
- * ajudando os usuários a compreender funcionalidades.
- * 
- * @constant {Object}
- * @readonly
  */
 export const TOOLTIPS = {
   // Ações principais
@@ -301,5 +274,17 @@ export const TOOLTIPS = {
   
   // Informações contextuais
   LIMITE_DIAS: 'Você já registrou {current} de {max} dias úteis possíveis para este período',
-  ESCALA_TRABALHO: 'Selecionar escala de trabalho para ajustar cálculos de horas extras'
+  ESCALA_TRABALHO: 'Selecionar escala de trabalho para ajustar cálculos de horas extras',
+  
+  // Campos de entrada
+  ENTRADA: 'Horário de entrada no trabalho',
+  SAIDA: 'Horário de saída do trabalho',
+  INTERVALO_INICIO: 'Horário de início do intervalo/almoço',
+  INTERVALO_FIM: 'Horário de fim do intervalo/almoço',
+  
+  // Escala personalizada
+  ESCALA_PERSONALIZADA: 'Configure sua própria escala de trabalho',
+  DIAS_TRABALHO: 'Selecione os dias da semana que você trabalha',
+  HORAS_DIA: 'Quantidade de horas trabalhadas por dia',
+  INTERVALO_TEMPO: 'Tempo de intervalo/almoço por dia'
 };

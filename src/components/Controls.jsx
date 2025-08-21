@@ -6,6 +6,7 @@ import {
   Plus,
   FileText,
   Settings,
+  Sliders,
 } from "lucide-react";
 import {
   MESES,
@@ -17,28 +18,10 @@ import {
 /**
  * Componente Controls - Painel principal de controles da aplicação
  *
- * Funcionalidades principais:
- * - Seleção de período (mês/ano) e escala de trabalho
- * - Adição de novos registros com validação de limite
- * - Exportação/importação de dados CSV
- * - Geração de relatórios PDF
- * - Limpeza de dados com confirmação dupla
- *
- * @component
- * @param {Object} props - Propriedades do componente
- * @param {number} props.mesAtual - Mês selecionado (0-11)
- * @param {Function} props.setMesAtual - Função para alterar o mês
- * @param {number} props.anoAtual - Ano selecionado
- * @param {Function} props.setAnoAtual - Função para alterar o ano
- * @param {string} props.escalaAtual - ID da escala de trabalho selecionada
- * @param {Function} props.setEscalaAtual - Função para alterar a escala
- * @param {Function} props.onAdicionarRegistro - Callback para adicionar registro
- * @param {number} props.diasTrabalhados - Dias já registrados no período
- * @param {Function} props.onExportarDados - Callback para exportar CSV
- * @param {Function} props.onImportarDados - Callback para importar CSV
- * @param {Function} props.onLimparDados - Callback para limpar dados
- * @param {Function} props.onGerarPDF - Callback para gerar PDF
- * @param {number} props.diasUteis - Total de dias úteis no período
+ * Versão atualizada com suporte a:
+ * - Configuração de escala personalizada
+ * - Melhor feedback visual
+ * - Suporte aprimorado a diferentes escalas
  */
 export const Controls = ({
   mesAtual,
@@ -54,10 +37,10 @@ export const Controls = ({
   onLimparDados,
   onGerarPDF,
   diasUteis,
+  onAbrirEscalaPersonalizada, // Nova prop
 }) => {
   /**
    * Array de anos disponíveis (2 anos passados até 7 anos futuros)
-   * Memorizado para evitar recálculos desnecessários
    */
   const anos = React.useMemo(() => {
     const anoAtualSistema = new Date().getFullYear();
@@ -73,7 +56,6 @@ export const Controls = ({
 
   /**
    * Informações da escala de trabalho atual
-   * Com fallback para primeira escala disponível
    */
   const escalaInfo = React.useMemo(() => {
     return (
@@ -107,11 +89,18 @@ export const Controls = ({
   const handleEscalaChange = React.useCallback(
     (e) => {
       const novaEscala = e.target.value;
+
+      // Se for escala personalizada, abrir configurador
+      if (novaEscala === "escala_personalizada" && onAbrirEscalaPersonalizada) {
+        onAbrirEscalaPersonalizada();
+        return;
+      }
+
       if (window.confirm(MENSAGENS.CONFIRMACAO.ALTERAR_ESCALA)) {
         setEscalaAtual(novaEscala);
       }
     },
-    [setEscalaAtual]
+    [setEscalaAtual, onAbrirEscalaPersonalizada]
   );
 
   /**
@@ -119,11 +108,16 @@ export const Controls = ({
    */
   const handleAdicionarClick = React.useCallback(() => {
     if (!podeAdicionarDia) {
-      alert(MENSAGENS.ALERTA.LIMITE_DIAS.replace("{dias}", diasUteis));
+      alert(
+        MENSAGENS.ALERTA.LIMITE_DIAS.replace(
+          "{current}",
+          diasTrabalhados
+        ).replace("{max}", diasUteis)
+      );
       return;
     }
     onAdicionarRegistro();
-  }, [podeAdicionarDia, onAdicionarRegistro, diasUteis]);
+  }, [podeAdicionarDia, onAdicionarRegistro, diasUteis, diasTrabalhados]);
 
   /**
    * Aciona o input de arquivo para importação
@@ -143,6 +137,15 @@ export const Controls = ({
   const handleLimparClick = React.useCallback(() => {
     onLimparDados();
   }, [onLimparDados]);
+
+  /**
+   * Abre o configurador de escala personalizada
+   */
+  const handleConfigurarEscala = React.useCallback(() => {
+    if (onAbrirEscalaPersonalizada) {
+      onAbrirEscalaPersonalizada();
+    }
+  }, [onAbrirEscalaPersonalizada]);
 
   // Estados dinâmicos do botão adicionar
   const textoAdicionar = podeAdicionarDia
@@ -168,31 +171,56 @@ export const Controls = ({
             </label>
 
             <div className="controls-scale-selector">
-              <select
-                value={escalaAtual}
-                onChange={handleEscalaChange}
-                className="select select-scale"
-                title={
-                  TOOLTIPS.ESCALA_TRABALHO || "Selecione a escala de trabalho"
-                }
-                aria-label="Escala de trabalho"
-              >
-                {ESCALAS_TRABALHO.map((escala) => (
-                  <option key={escala.id} value={escala.id}>
-                    {escala.nome}
-                  </option>
-                ))}
-              </select>
+              <div className="scale-selector-wrapper">
+                <select
+                  value={escalaAtual}
+                  onChange={handleEscalaChange}
+                  className="select select-scale"
+                  title={
+                    TOOLTIPS.ESCALA_TRABALHO || "Selecione a escala de trabalho"
+                  }
+                  aria-label="Escala de trabalho"
+                >
+                  {ESCALAS_TRABALHO.map((escala) => (
+                    <option key={escala.id} value={escala.id}>
+                      {escala.nome}
+                    </option>
+                  ))}
+                </select>
+
+                {/* Botão para configurar escala personalizada */}
+                {escalaAtual === "escala_personalizada" &&
+                  onAbrirEscalaPersonalizada && (
+                    <button
+                      onClick={handleConfigurarEscala}
+                      className="btn-config-escala"
+                      title="Configurar escala personalizada"
+                      aria-label="Configurar escala personalizada"
+                    >
+                      <Sliders size={16} />
+                    </button>
+                  )}
+              </div>
 
               {/* Informações da escala atual */}
               {escalaInfo && (
                 <div className="scale-info" role="status" aria-live="polite">
-                  <span className="scale-description">
+                  <div className="scale-description">
                     {escalaInfo.descricao}
-                  </span>
-                  <span className="scale-hours">
-                    {escalaInfo.horasSemana}h/semana
-                  </span>
+                  </div>
+                  <div className="scale-details">
+                    <span className="scale-hours">
+                      {(escalaInfo.horasPorDia / 60).toFixed(1)}h/dia
+                    </span>
+                    <span className="scale-weekly">
+                      {escalaInfo.horasSemana}h/semana
+                    </span>
+                    {escalaInfo.temIntervalo && (
+                      <span className="scale-interval">
+                        Intervalo: {escalaInfo.intervaloMinutos}min
+                      </span>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -230,6 +258,16 @@ export const Controls = ({
                   </option>
                 ))}
               </select>
+            </div>
+
+            {/* Informações do período */}
+            <div className="period-info">
+              <span className="period-detail">
+                {diasTrabalhados}/{diasUteis} dias registrados
+              </span>
+              {diasTrabalhados === diasUteis && (
+                <span className="period-complete">✅ Período completo</span>
+              )}
             </div>
           </div>
 

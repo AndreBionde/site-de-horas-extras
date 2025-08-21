@@ -3,7 +3,12 @@ import { ESCALAS_TRABALHO, ESCALA_PADRAO, STORAGE_KEYS } from '../constants/cons
 import { DateUtils } from '../utils/dateUtils';
 
 /**
- * Hook personalizado para gerenciamento de dados com suporte a escalas
+ * Hook personalizado para gerenciamento de dados com suporte a escalas personalizadas
+ * 
+ * Versão atualizada com:
+ * - Suporte completo a escalas personalizadas
+ * - Cálculos dinâmicos baseados na escala ativa
+ * - Sincronização com localStorage
  */
 export const useData = () => {
   const [registros, setRegistros] = useState([]);
@@ -19,7 +24,7 @@ export const useData = () => {
     if (dados) {
       try {
         const registrosSalvos = JSON.parse(dados);
-        console.log("Carregando dados do localStorage:", registrosSalvos);
+        console.log("Carregando dados do localStorage:", registrosSalvos.length, "registros");
         setRegistros(Array.isArray(registrosSalvos) ? registrosSalvos : []);
       } catch (error) {
         console.error("Erro ao carregar dados do localStorage:", error);
@@ -29,8 +34,19 @@ export const useData = () => {
 
     // Carregar escala de trabalho
     const escalaSalva = localStorage.getItem(STORAGE_KEYS.ESCALA_TRABALHO);
-    if (escalaSalva && ESCALAS_TRABALHO.find(e => e.id === escalaSalva)) {
-      setEscalaAtual(escalaSalva);
+    if (escalaSalva) {
+      // Verificar se a escala existe ou se é personalizada
+      const escalaExiste = ESCALAS_TRABALHO.find(e => e.id === escalaSalva);
+      const temEscalaPersonalizada = escalaSalva === 'escala_personalizada' && 
+        localStorage.getItem(STORAGE_KEYS.ESCALA_PERSONALIZADA);
+      
+      if (escalaExiste || temEscalaPersonalizada) {
+        setEscalaAtual(escalaSalva);
+        console.log("Carregando escala salva:", escalaSalva);
+      } else {
+        console.warn("Escala salva não encontrada, usando padrão");
+        setEscalaAtual(ESCALA_PADRAO);
+      }
     }
 
     setCarregamentoInicial(false);
@@ -39,7 +55,7 @@ export const useData = () => {
   // Salvar registros no localStorage sempre que mudarem
   useEffect(() => {
     if (!carregamentoInicial) {
-      console.log("Salvando dados no localStorage:", registros);
+      console.log("Salvando dados no localStorage:", registros.length, "registros");
       localStorage.setItem(STORAGE_KEYS.REGISTROS, JSON.stringify(registros));
     }
   }, [registros, carregamentoInicial]);
@@ -62,6 +78,8 @@ export const useData = () => {
         return registroMes === mesAtual && registroAno === anoAtual;
       })
       .sort((a, b) => new Date(a.data) - new Date(b.data));
+    
+    console.log(`Filtrados ${filtrados.length} registros para ${mesAtual + 1}/${anoAtual}`);
     return filtrados;
   }, [registros, mesAtual, anoAtual]);
 
@@ -72,8 +90,17 @@ export const useData = () => {
     let totalDebito = 0;
     let horasTrabalhadasTotal = 0;
 
+    console.log(`Calculando resumo com escala: ${escalaInfo.nome}`);
+    console.log(`Jornada diária: ${escalaInfo.horasPorDia / 60}h`);
+
     registrosMes.forEach((registro) => {
-      const horasTrabalhadas = DateUtils.calcularHorasTrabalhadas(registro.entrada, registro.saida);
+      const horasTrabalhadas = DateUtils.calcularHorasTrabalhadas(
+        registro.entrada, 
+        registro.saida,
+        registro.inicioIntervalo,
+        registro.fimIntervalo
+      );
+      
       horasTrabalhadasTotal += horasTrabalhadas;
       const diferenca = horasTrabalhadas - escalaInfo.horasPorDia;
 
@@ -91,18 +118,64 @@ export const useData = () => {
     const percentualCumprido = horasEsperadas > 0 ? 
       ((horasTrabalhadasTotal / horasEsperadas) * 100).toFixed(1) : 0;
 
-    return {
+    const saldoFinal = totalExtras - totalDebito;
+
+    const resumoFinal = {
       totalExtras,
       totalDebito,
-      saldoFinal: totalExtras - totalDebito,
+      saldoFinal,
       horasTrabalhadasTotal,
       diasUteis,
       diasTrabalhados: registrosMes.length,
       horasEsperadas,
-      percentualCumprido,
+      percentualCumprido: Number(percentualCumprido),
       escalaInfo, // Incluir informações da escala no resumo
     };
+
+    console.log("Resumo calculado:", {
+      diasTrabalhados: resumoFinal.diasTrabalhados,
+      diasUteis: resumoFinal.diasUteis,
+      horasTrabalhadasTotal: (resumoFinal.horasTrabalhadasTotal / 60).toFixed(1) + 'h',
+      saldoFinal: (resumoFinal.saldoFinal / 60).toFixed(1) + 'h',
+      percentualCumprido: resumoFinal.percentualCumprido + '%'
+    });
+
+    return resumoFinal;
   }, [registrosMes, mesAtual, anoAtual, escalaAtual]);
+
+  // Função para atualizar escala personalizada
+  const atualizarEscalaPersonalizada = (novaConfiguracao) => {
+    console.log("Atualizando escala personalizada:", novaConfiguracao);
+    
+    // Salvar configuração no localStorage
+    localStorage.setItem(STORAGE_KEYS.ESCALA_PERSONALIZADA, JSON.stringify(novaConfiguracao));
+    
+    // Atualizar escala atual se necessário
+    if (escalaAtual === 'escala_personalizada') {
+      // Forçar recálculo do resumo
+      setEscalaAtual('escala_personalizada');
+    }
+  };
+
+  // Função para verificar se escala personalizada está configurada
+  const escalaPersonalizadaConfigurada = () => {
+    const config = localStorage.getItem(STORAGE_KEYS.ESCALA_PERSONALIZADA);
+    return !!config;
+  };
+
+  // Função para obter configuração da escala personalizada
+  const obterEscalaPersonalizada = () => {
+    const config = localStorage.getItem(STORAGE_KEYS.ESCALA_PERSONALIZADA);
+    if (config) {
+      try {
+        return JSON.parse(config);
+      } catch (error) {
+        console.error("Erro ao carregar escala personalizada:", error);
+        return null;
+      }
+    }
+    return null;
+  };
 
   return {
     registros,
@@ -115,6 +188,10 @@ export const useData = () => {
     setEscalaAtual,
     registrosMes,
     resumo,
-    carregamentoInicial
+    carregamentoInicial,
+    // Novas funções para escala personalizada
+    atualizarEscalaPersonalizada,
+    escalaPersonalizadaConfigurada,
+    obterEscalaPersonalizada
   };
 };
