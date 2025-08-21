@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Calendar, Trash2, AlertTriangle, Moon, Sun } from "lucide-react";
+import { Calendar, Trash2, AlertTriangle, Moon } from "lucide-react";
 import { JORNADA_PADRAO } from "../constants/constants";
 import { DateUtils } from "../utils/dateUtils";
 
