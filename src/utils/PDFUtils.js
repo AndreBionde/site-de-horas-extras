@@ -347,7 +347,7 @@ export const PDFUtils = {
           insights.forEach((insight, index) => {
             // CORREÇÃO: Melhor tratamento de caracteres especiais
             const textoLimpo = insight
-              .replace(/[^\w\sÀ-ÿ\-\.\,\:\;\!\?\%\(\)]/g, '') // Manter acentos portugueses
+              .replace(/[^\w\sÀ-ÿ\-.,:;!?%()]/g, '') // Manter acentos portugueses
               .replace(/Vocêê/g, 'Você') // Corrigir "Vocêê" para "Você"
               .replace(/Voc /g, 'Você ') // Corrigir "Voc " para "Você "
               .replace(/muito/g, 'muito'); // Manter palavras completas
