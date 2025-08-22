@@ -1367,11 +1367,11 @@ body::before {
 .scale-hours,
 .scale-weekly,
 .scale-interval {
-  background-color: var(--bg-secondary);
+  background-color: rgba(0, 0, 0, 0.25);
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
   font-size: 0.75rem;
-  color: var(--text-secondary);
+  color: white;
   border: 1px solid var(--border-color);
 }
 
