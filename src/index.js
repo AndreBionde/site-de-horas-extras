@@ -11,4 +11,12 @@ root.render(
   </React.StrictMode>
 );
 
-serviceWorkerRegistration.register();
+serviceWorkerRegistration.register({
+  onSuccess: (registration) => {
+    console.log("PWA instalado com sucesso!");
+  },
+  onUpdate: (registration) => {
+    console.log("Nova versão disponível!");
+    // Aqui você pode mostrar uma notificação para o usuário
+  },
+});

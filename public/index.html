@@ -4,27 +4,42 @@
     <!-- Meta tags essenciais -->
     <meta charset="utf-8" />
     
+    <!-- Configuração de viewport para responsividade mobile -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    
     <!-- Ícone da aplicação na aba do navegador -->
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
-
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
     
-    <!-- Configuração de viewport para responsividade mobile -->
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    
-    <!-- Cor do tema para browsers móveis -->
+    <!-- Meta tags PWA essenciais -->
     <meta name="theme-color" content="#667eea" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Horas Extras" />
     
-    <!-- Descrição da aplicação para SEO -->
-    <meta
-      name="description"
-      content="Aplicação para controle de horas extras e gestão de jornada de trabalho"
-    />
+    <!-- Ícones para diferentes dispositivos -->
+    <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/icons/icon-180x180.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="%PUBLIC_URL%/icons/icon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="%PUBLIC_URL%/icons/icon-16x16.png" />
     
     <!-- Meta tags para SEO -->
+    <meta name="description" content="Aplicação para controle de horas extras e gestão de jornada de trabalho" />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="Controle de Horas Extras" />
     <meta name="keywords" content="horas extras, controle de ponto, jornada de trabalho, gestão de tempo" />
+    
+    <!-- Open Graph para redes sociais -->
+    <meta property="og:title" content="Controle de Horas Extras" />
+    <meta property="og:description" content="Aplicação para controle de horas extras e gestão de jornada de trabalho" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="%PUBLIC_URL%/icons/icon-512x512.png" />
+    
+    <!-- Splash screens para iOS -->
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/icons/splash-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)" />
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/icons/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)" />
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/icons/splash-1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)" />
+    <link rel="apple-touch-startup-image" href="%PUBLIC_URL%/icons/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)" />
     
     <!-- Título da aplicação -->
     <title>Controle de Horas Extras</title>
