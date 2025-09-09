@@ -109,18 +109,15 @@ self.addEventListener("fetch", (event) => {
 
 // Função para limitar o tamanho do cache dinâmico
 function limitCacheSize(cacheName, maxItems) {
-  caches
-    .open(cacheName)
-    .then((cache) => {
-      return cache.keys();
-    })
-    .then((keys) => {
+  caches.open(cacheName).then((cache) => {
+    return cache.keys().then((keys) => {
       if (keys.length > maxItems) {
-        cache.delete(keys[0]).then(() => {
+        return cache.delete(keys[0]).then(() => {
           limitCacheSize(cacheName, maxItems);
         });
       }
     });
+  });
 }
 
 // Listener para mensagens do cliente (para updates)
