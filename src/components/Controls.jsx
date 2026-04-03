@@ -1,28 +1,21 @@
 import React from "react";
 import {
   Download,
-  Upload,
-  Trash2,
-  Plus,
   FileText,
+  Plus,
   Settings,
   Sliders,
+  Trash2,
+  Upload,
 } from "lucide-react";
 import {
-  MESES,
-  TOOLTIPS,
-  MENSAGENS,
   ESCALAS_TRABALHO,
+  MESES,
+  MENSAGENS,
+  TOOLTIPS,
 } from "../constants/constants";
+import { DateUtils } from "../utils/dateUtils";
 
-/**
- * Componente Controls - Painel principal de controles da aplicação
- *
- * Versão atualizada com suporte a:
- * - Configuração de escala personalizada
- * - Melhor feedback visual
- * - Suporte aprimorado a diferentes escalas
- */
 export const Controls = ({
   mesAtual,
   setMesAtual,
@@ -31,66 +24,47 @@ export const Controls = ({
   escalaAtual,
   setEscalaAtual,
   onAdicionarRegistro,
+  diasRegistrados,
   diasTrabalhados,
   onExportarDados,
   onImportarDados,
   onLimparDados,
   onGerarPDF,
   diasUteis,
-  onAbrirEscalaPersonalizada, // Nova prop
+  onAbrirEscalaPersonalizada,
 }) => {
-  /**
-   * Array de anos disponíveis (2 anos passados até 7 anos futuros)
-   */
   const anos = React.useMemo(() => {
     const anoAtualSistema = new Date().getFullYear();
-    return Array.from({ length: 10 }, (_, i) => anoAtualSistema - 2 + i);
+    return Array.from({ length: 10 }, (_, indice) => anoAtualSistema - 2 + indice);
   }, []);
 
-  /**
-   * Verifica se ainda é possível adicionar dias ao período atual
-   */
-  const podeAdicionarDia = React.useMemo(() => {
-    return diasTrabalhados < diasUteis;
-  }, [diasTrabalhados, diasUteis]);
+  const podeAdicionarDia = React.useMemo(
+    () => diasRegistrados < diasUteis,
+    [diasRegistrados, diasUteis]
+  );
 
-  /**
-   * Informações da escala de trabalho atual
-   */
   const escalaInfo = React.useMemo(() => {
-    return (
-      ESCALAS_TRABALHO.find((e) => e.id === escalaAtual) || ESCALAS_TRABALHO[0]
-    );
+    if (escalaAtual === "escala_personalizada") {
+      return DateUtils.obterEscalaInfo(escalaAtual);
+    }
+
+    return ESCALAS_TRABALHO.find((escala) => escala.id === escalaAtual) || ESCALAS_TRABALHO[0];
   }, [escalaAtual]);
 
-  /**
-   * Manipula mudança no seletor de mês
-   */
   const handleMesChange = React.useCallback(
-    (e) => {
-      setMesAtual(parseInt(e.target.value, 10));
-    },
+    (event) => setMesAtual(Number(event.target.value)),
     [setMesAtual]
   );
 
-  /**
-   * Manipula mudança no seletor de ano
-   */
   const handleAnoChange = React.useCallback(
-    (e) => {
-      setAnoAtual(parseInt(e.target.value, 10));
-    },
+    (event) => setAnoAtual(Number(event.target.value)),
     [setAnoAtual]
   );
 
-  /**
-   * Manipula mudança na escala de trabalho com confirmação
-   */
   const handleEscalaChange = React.useCallback(
-    (e) => {
-      const novaEscala = e.target.value;
+    (event) => {
+      const novaEscala = event.target.value;
 
-      // Se for escala personalizada, abrir configurador
       if (novaEscala === "escala_personalizada" && onAbrirEscalaPersonalizada) {
         onAbrirEscalaPersonalizada();
         return;
@@ -103,57 +77,37 @@ export const Controls = ({
     [setEscalaAtual, onAbrirEscalaPersonalizada]
   );
 
-  /**
-   * Adiciona novo registro com validação de limite
-   */
   const handleAdicionarClick = React.useCallback(() => {
     if (!podeAdicionarDia) {
       alert(
         MENSAGENS.ALERTA.LIMITE_DIAS.replace(
           "{current}",
-          diasTrabalhados
+          diasRegistrados
         ).replace("{max}", diasUteis)
       );
       return;
     }
-    onAdicionarRegistro();
-  }, [podeAdicionarDia, onAdicionarRegistro, diasUteis, diasTrabalhados]);
 
-  /**
-   * Aciona o input de arquivo para importação
-   */
+    onAdicionarRegistro();
+  }, [podeAdicionarDia, onAdicionarRegistro, diasRegistrados, diasUteis]);
+
   const handleImportarClick = React.useCallback(() => {
-    const importInput = document.getElementById("import-input");
-    if (importInput) {
-      importInput.click();
-    } else {
-      console.error("Elemento import-input não encontrado");
-    }
+    const input = document.getElementById("import-input");
+    if (input) input.click();
   }, []);
 
-  /**
-   * Remove todos os dados com confirmação dupla
-   */
-  const handleLimparClick = React.useCallback(() => {
-    onLimparDados();
-  }, [onLimparDados]);
-
-  /**
-   * Abre o configurador de escala personalizada
-   */
   const handleConfigurarEscala = React.useCallback(() => {
     if (onAbrirEscalaPersonalizada) {
       onAbrirEscalaPersonalizada();
     }
   }, [onAbrirEscalaPersonalizada]);
 
-  // Estados dinâmicos do botão adicionar
   const textoAdicionar = podeAdicionarDia
     ? "Adicionar Dia"
-    : `Limite (${diasTrabalhados}/${diasUteis})`;
+    : `Limite (${diasRegistrados}/${diasUteis})`;
 
   const tooltipAdicionar = !podeAdicionarDia
-    ? TOOLTIPS.LIMITE_DIAS?.replace("{current}", diasTrabalhados)?.replace(
+    ? TOOLTIPS.LIMITE_DIAS?.replace("{current}", diasRegistrados)?.replace(
         "{max}",
         diasUteis
       ) || "Limite atingido"
@@ -163,11 +117,10 @@ export const Controls = ({
     <div className="controls-card">
       <div className="controls-content">
         <div className="controls-wrapper">
-          {/* Configurações de Escala */}
           <div className="controls-config">
             <label className="controls-label">
               <Settings size={20} aria-hidden="true" />
-              Configurações
+              Configuracoes
             </label>
 
             <div className="controls-scale-selector">
@@ -176,9 +129,7 @@ export const Controls = ({
                   value={escalaAtual}
                   onChange={handleEscalaChange}
                   className="select select-scale"
-                  title={
-                    TOOLTIPS.ESCALA_TRABALHO || "Selecione a escala de trabalho"
-                  }
+                  title={TOOLTIPS.ESCALA_TRABALHO || "Selecione a escala de trabalho"}
                   aria-label="Escala de trabalho"
                 >
                   {ESCALAS_TRABALHO.map((escala) => (
@@ -188,7 +139,6 @@ export const Controls = ({
                   ))}
                 </select>
 
-                {/* Botão para configurar escala personalizada */}
                 {escalaAtual === "escala_personalizada" &&
                   onAbrirEscalaPersonalizada && (
                     <button
@@ -202,12 +152,9 @@ export const Controls = ({
                   )}
               </div>
 
-              {/* Informações da escala atual */}
               {escalaInfo && (
                 <div className="scale-info" role="status" aria-live="polite">
-                  <div className="scale-description">
-                    {escalaInfo.descricao}
-                  </div>
+                  <div className="scale-description">{escalaInfo.descricao}</div>
                   <div className="scale-details">
                     <span className="scale-hours">
                       {(escalaInfo.horasPorDia / 60).toFixed(1)}h/dia
@@ -220,26 +167,28 @@ export const Controls = ({
                         Intervalo: {escalaInfo.intervaloMinutos}min
                       </span>
                     )}
+                    {escalaAtual === "escala_personalizada" && (
+                      <span className="scale-custom-badge">Escala sob medida</span>
+                    )}
                   </div>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Seleção de Período */}
           <div className="controls-period">
-            <label className="controls-label">Período de Análise</label>
+            <label className="controls-label">Periodo de Analise</label>
 
             <div className="controls-selects">
               <select
                 value={mesAtual}
                 onChange={handleMesChange}
                 className="select"
-                title="Selecione o mês para análise"
-                aria-label="Mês para análise"
+                title="Selecione o mes para analise"
+                aria-label="Mes para analise"
               >
-                {MESES.map((mes, index) => (
-                  <option key={index} value={index}>
+                {MESES.map((mes, indice) => (
+                  <option key={indice} value={indice}>
                     {mes}
                   </option>
                 ))}
@@ -249,8 +198,8 @@ export const Controls = ({
                 value={anoAtual}
                 onChange={handleAnoChange}
                 className="select"
-                title="Selecione o ano para análise"
-                aria-label="Ano para análise"
+                title="Selecione o ano para analise"
+                aria-label="Ano para analise"
               >
                 {anos.map((ano) => (
                   <option key={ano} value={ano}>
@@ -260,18 +209,19 @@ export const Controls = ({
               </select>
             </div>
 
-            {/* Informações do período */}
             <div className="period-info">
               <span className="period-detail">
-                {diasTrabalhados}/{diasUteis} dias registrados
+                {diasRegistrados}/{diasUteis} dias registrados
               </span>
-              {diasTrabalhados === diasUteis && (
-                <span className="period-complete">✅ Período completo</span>
+              <span className="period-detail period-detail-secondary">
+                {diasTrabalhados} com jornada preenchida
+              </span>
+              {diasRegistrados === diasUteis && (
+                <span className="period-complete">Periodo completo</span>
               )}
             </div>
           </div>
 
-          {/* Botões de Ação */}
           <div className="controls-actions">
             <button
               onClick={handleAdicionarClick}
@@ -289,8 +239,8 @@ export const Controls = ({
             <button
               onClick={onGerarPDF}
               className="btn-action btn-danger"
-              title={TOOLTIPS.GERAR_PDF || "Gerar relatório em PDF"}
-              aria-label="Gerar relatório em PDF"
+              title={TOOLTIPS.GERAR_PDF || "Gerar relatorio em PDF"}
+              aria-label="Gerar relatorio em PDF"
             >
               <FileText size={16} aria-hidden="true" />
               Gerar PDF
@@ -316,18 +266,17 @@ export const Controls = ({
               Importar CSV
             </button>
 
-            {/* Input file oculto para importação */}
             <input
               id="import-input"
               type="file"
               accept=".csv"
               onChange={onImportarDados}
               style={{ display: "none" }}
-              aria-label="Arquivo CSV para importação"
+              aria-label="Arquivo CSV para importacao"
             />
 
             <button
-              onClick={handleLimparClick}
+              onClick={onLimparDados}
               className="btn-action btn-danger"
               title={TOOLTIPS.LIMPAR_DADOS || "Limpar todos os dados"}
               aria-label="Limpar todos os dados registrados"

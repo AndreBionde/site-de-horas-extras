@@ -1,252 +1,329 @@
-import { DateUtils } from '../utils/dateUtils';
-import { PDFUtils } from '../utils/PDFUtils';
+import { STORAGE_KEYS } from "../constants/constants";
+import { PDFUtils } from "../utils/PDFUtils";
+import { CSVUtils } from "../utils/csvUtils";
+import { DateUtils } from "../utils/dateUtils";
 
-/**
- * Serviços para manipulação de dados com suporte a escalas de trabalho e intervalos
- * 
- * Versão atualizada com:
- * - Suporte a campos de intervalo
- * - Tratamento de turnos noturnos
- * - Validações aprimoradas
- */
+const normalizarTexto = (texto = "") =>
+  texto
+    .toString()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+const slugify = (texto = "") =>
+  normalizarTexto(texto)
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+const normalizarDataImportada = (valor) => {
+  if (!valor) return "";
+
+  const texto = valor.toString().trim();
+
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(texto)) {
+    const [dia, mes, ano] = texto.split("/");
+    return `${ano}-${mes}-${dia}`;
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
+    return texto;
+  }
+
+  return DateUtils.normalizarDataChave(texto);
+};
+
+const criarMensagemImportacao = ({
+  registrosImportados,
+  registrosConsolidados,
+}) => {
+  const duplicadosConsolidados =
+    registrosImportados.length - registrosConsolidados.length;
+  const partes = [
+    `Foram encontrados ${registrosImportados.length} registro(s) válido(s).`,
+  ];
+
+  if (duplicadosConsolidados > 0) {
+    partes.push(
+      `${duplicadosConsolidados} data(s) duplicada(s) foram consolidadas automaticamente.`
+    );
+  }
+
+  partes.push("Deseja substituir os dados atuais pelos dados importados?");
+
+  return partes.join("\n\n");
+};
+
 export const DataService = {
-  
-  // ===============================
-  // OPERAÇÕES CRUD DE REGISTROS
-  // ===============================
-  
-  /**
-   * Adiciona novo registro de dia trabalhado
-   */
-  adicionarRegistro: (registros, setRegistros, resumo, mesAtual, anoAtual, escalaAtual) => {
-    // Validação de limite
-    if (resumo.diasTrabalhados >= resumo.diasUteis) {
-      alert(`⚠️ Limite atingido! Você já registrou ${resumo.diasUteis} dias úteis para este mês.`);
+  adicionarRegistro: (
+    registros,
+    setRegistros,
+    resumo,
+    mesAtual,
+    anoAtual,
+    escalaAtual
+  ) => {
+    if (resumo.diasRegistrados >= resumo.diasUteis) {
+      alert(
+        `Todos os ${resumo.diasUteis} dias úteis disponíveis para este período já possuem registro.`
+      );
       return;
     }
 
-    // Determinar data padrão
-    const hoje = new Date();
-    const ehMesAtual = mesAtual === hoje.getMonth() && anoAtual === hoje.getFullYear();
+    const proximaData = DateUtils.encontrarProximaDataDisponivel(
+      registros,
+      mesAtual,
+      anoAtual,
+      escalaAtual
+    );
 
-    let dataParaUsar;
-    if (ehMesAtual) {
-      dataParaUsar = hoje;
-    } else {
-      dataParaUsar = new Date(anoAtual, mesAtual, 1);
+    if (!proximaData) {
+      alert(
+        "Não há mais dias úteis livres neste período. Revise registros existentes antes de adicionar outro dia."
+      );
+      return;
     }
 
-    const dataFormatada = dataParaUsar.toISOString().split("T")[0];
-
-    // Criar novo registro com campos de intervalo
     const novoRegistro = {
-      id: `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-      data: dataFormatada,
+      id: DateUtils.gerarIdRegistro(),
+      data: proximaData,
       entrada: "",
       saida: "",
-      inicioIntervalo: "", // Novo campo
-      fimIntervalo: "",    // Novo campo
+      inicioIntervalo: "",
+      fimIntervalo: "",
     };
 
-    console.log("➕ Adicionando novo registro:", novoRegistro);
-    setRegistros((registrosAtuais) => [...registrosAtuais, novoRegistro]);
+    setRegistros((registrosAtuais) =>
+      DateUtils.normalizarRegistros([...registrosAtuais, novoRegistro])
+    );
   },
 
-  /**
-   * Remove registro específico após confirmação
-   */
   removerRegistro: (setRegistros, id) => {
     const confirmacao = window.confirm(
-      "🗑️ Tem certeza que deseja excluir este registro?\n\nEsta ação não pode ser desfeita."
+      "Tem certeza que deseja excluir este registro?\n\nEsta ação não pode ser desfeita."
     );
-    
-    if (confirmacao) {
-      console.log("🗑️ Removendo registro:", id);
-      setRegistros((registrosAtuais) => 
-        registrosAtuais.filter((registro) => registro.id !== id)
-      );
-    }
+
+    if (!confirmacao) return;
+
+    setRegistros((registrosAtuais) =>
+      registrosAtuais.filter((registro) => registro.id !== id)
+    );
   },
 
-  /**
-   * Atualiza campo específico de um registro
-   */
-  atualizarRegistro: (setRegistros, id, campo, valor) => {
-    console.log(`✏️ Atualizando registro ${id}: ${campo} = ${valor}`);
-    
+  atualizarRegistro: (
+    registros,
+    setRegistros,
+    id,
+    campo,
+    valor,
+    contexto = {}
+  ) => {
+    const registroAtual = registros.find((registro) => registro.id === id);
+    if (!registroAtual) return false;
+
+    let valorFinal = valor;
+
+    if (campo === "data") {
+      valorFinal = DateUtils.normalizarDataChave(valor);
+
+      if (!valorFinal) {
+        alert("A data informada é inválida.");
+        return false;
+      }
+
+      if (
+        Number.isInteger(contexto.mesAtual) &&
+        Number.isInteger(contexto.anoAtual) &&
+        !DateUtils.isMesmoPeriodo(valorFinal, contexto.mesAtual, contexto.anoAtual)
+      ) {
+        alert("A data precisa permanecer dentro do mês selecionado.");
+        return false;
+      }
+
+      const jaExisteNoDia = registros.some(
+        (registro) => registro.id !== id && registro.data === valorFinal
+      );
+
+      if (jaExisteNoDia) {
+        alert("Já existe um registro para esta data. Cada dia pode ter apenas um lançamento.");
+        return false;
+      }
+    }
+
     setRegistros((registrosAtuais) =>
-      registrosAtuais.map((registro) => 
-        registro.id === id 
-          ? { ...registro, [campo]: valor }
+      registrosAtuais.map((registro) =>
+        registro.id === id
+          ? campo === "data"
+            ? {
+                ...registro,
+                data: valorFinal,
+                entrada: registro.entrada
+                  ? DateUtils.criarDataHoraLocal(
+                      valorFinal,
+                      DateUtils.extrairHorario(registro.entrada)
+                    )
+                  : "",
+                saida: registro.saida
+                  ? DateUtils.criarDataHoraLocal(
+                      valorFinal,
+                      DateUtils.extrairHorario(registro.saida)
+                    )
+                  : "",
+                inicioIntervalo: registro.inicioIntervalo
+                  ? DateUtils.criarDataHoraLocal(
+                      valorFinal,
+                      DateUtils.extrairHorario(registro.inicioIntervalo)
+                    )
+                  : "",
+                fimIntervalo: registro.fimIntervalo
+                  ? DateUtils.criarDataHoraLocal(
+                      valorFinal,
+                      DateUtils.extrairHorario(registro.fimIntervalo)
+                    )
+                  : "",
+              }
+            : { ...registro, [campo]: valorFinal }
           : registro
       )
     );
+
+    return true;
   },
 
-  /**
-   * Manipula mudanças em campos de horário (entrada/saída)
-   */
   handleTimeChange: (registros, setRegistros, id, campo, valor) => {
-    if (valor) {
-      const registro = registros.find((r) => r.id === id);
-      
-      if (registro) {
-        const [hours, minutes] = valor.split(":");
-        const dataCompleta = new Date(registro.data + "T00:00:00");
-        dataCompleta.setHours(parseInt(hours), parseInt(minutes), 0, 0);
-        
-        DataService.atualizarRegistro(
-          setRegistros, 
-          id, 
-          campo, 
-          dataCompleta.toISOString()
-        );
-      }
-    } else {
-      DataService.atualizarRegistro(setRegistros, id, campo, "");
+    if (!valor) {
+      DataService.atualizarRegistro(registros, setRegistros, id, campo, "");
+      return;
     }
+
+    const registro = registros.find((item) => item.id === id);
+    if (!registro) return;
+
+    const valorNormalizado = DateUtils.criarDataHoraLocal(registro.data, valor);
+    DataService.atualizarRegistro(
+      registros,
+      setRegistros,
+      id,
+      campo,
+      valorNormalizado
+    );
   },
 
-  // ===============================
-  // GERAÇÃO DE RELATÓRIOS
-  // ===============================
-
-  /**
-   * Gera relatório PDF do período atual
-   */
   gerarPDF: async (registrosMes, resumo, mesAtual, anoAtual, escalaAtual) => {
     try {
-      console.log("📄 Iniciando geração de PDF...");
-      
       const sucesso = await PDFUtils.gerarRelatorioPDF(
-        registrosMes, 
-        resumo, 
-        mesAtual, 
-        anoAtual, 
+        registrosMes,
+        resumo,
+        mesAtual,
+        anoAtual,
         escalaAtual
       );
-      
-      if (sucesso) {
-        alert("✅ Relatório PDF gerado com sucesso!");
-      } else {
-        alert("❌ Erro ao gerar relatório PDF.");
-      }
+
+      alert(
+        sucesso
+          ? "Relatório PDF gerado com sucesso."
+          : "Não foi possível gerar o relatório PDF."
+      );
     } catch (error) {
-      console.error("❌ Erro ao gerar PDF:", error);
-      alert("❌ Erro inesperado ao gerar relatório PDF.");
+      console.error("Erro ao gerar PDF:", error);
+      alert("Ocorreu um erro inesperado ao gerar o PDF.");
     }
   },
 
-  // ===============================
-  // IMPORTAÇÃO E EXPORTAÇÃO DE DADOS
-  // ===============================
-
-  /**
-   * Exporta dados para arquivo CSV com suporte a intervalos
-   */
   exportarDados: (registros, resumo, escalaAtual) => {
     try {
-      console.log("📤 Iniciando exportação de dados...");
-      
       const escalaInfo = DateUtils.obterEscalaInfo(escalaAtual);
-      
-      // Cabeçalho expandido
+
       const cabecalho = [
-        "Data", 
-        "Entrada", 
-        "Saída", 
-        "Início Intervalo",
+        "Data",
+        "Entrada",
+        "Saida",
+        "Inicio Intervalo",
         "Fim Intervalo",
-        "Horas Trabalhadas", 
-        "Diferença da Jornada", 
-        "Status", 
+        "Horas Trabalhadas",
+        "Diferenca da Jornada",
+        "Status",
         "Turno Noturno",
-        "Escala"
+        "Escala",
       ];
 
       const linhasCSV = registros.map((registro) => {
         const horasTrabalhadas = DateUtils.calcularHorasTrabalhadas(
-          registro.entrada, 
+          registro.entrada,
           registro.saida,
           registro.inicioIntervalo,
           registro.fimIntervalo
         );
-        const diferenca = horasTrabalhadas > 0 
-          ? horasTrabalhadas - escalaInfo.horasPorDia 
-          : 0;
+        const diferenca =
+          horasTrabalhadas > 0 ? horasTrabalhadas - escalaInfo.horasPorDia : 0;
+        const ehTurnoNoturno = DateUtils.ehTurnoNoturno(
+          registro.entrada,
+          registro.saida
+        );
 
         let status = "Normal";
-        if (diferenca > 0) status = "Hora Extra";
-        if (diferenca < 0) status = "Débito";
         if (horasTrabalhadas === 0) status = "Sem Registro";
-
-        const ehTurnoNoturno = DateUtils.ehTurnoNoturno(registro.entrada, registro.saida);
+        else if (diferenca > 0) status = "Hora Extra";
+        else if (diferenca < 0) status = "Debito";
 
         return [
           DateUtils.formatarData(registro.data),
-          registro.entrada ? DateUtils.formatarHora(registro.entrada) : "",
-          registro.saida ? DateUtils.formatarHora(registro.saida) : "",
-          registro.inicioIntervalo ? DateUtils.formatarHora(registro.inicioIntervalo) : "",
-          registro.fimIntervalo ? DateUtils.formatarHora(registro.fimIntervalo) : "",
-          horasTrabalhadas > 0 ? DateUtils.formatarMinutos(horasTrabalhadas) : "0:00h",
+          DateUtils.formatarHora(registro.entrada),
+          DateUtils.formatarHora(registro.saida),
+          DateUtils.formatarHora(registro.inicioIntervalo),
+          DateUtils.formatarHora(registro.fimIntervalo),
+          horasTrabalhadas > 0
+            ? DateUtils.formatarMinutos(horasTrabalhadas)
+            : "0:00h",
           horasTrabalhadas > 0 ? DateUtils.formatarMinutos(diferenca) : "0:00h",
           status,
-          ehTurnoNoturno ? "Sim" : "Não",
+          ehTurnoNoturno ? "Sim" : "Nao",
           escalaInfo.nome,
         ];
       });
 
-      // Linha de resumo
-      const resumoLinha = [
-        "--- RESUMO DO PERÍODO ---", 
-        "", 
-        "",
-        "",
-        "",
-        DateUtils.formatarMinutos(resumo.horasTrabalhadasTotal),
-        DateUtils.formatarMinutos(resumo.saldoFinal),
-        `${resumo.diasTrabalhados}/${resumo.diasUteis} dias`,
-        "",
-        escalaInfo.nome,
+      const linhas = [
+        cabecalho,
+        ...linhasCSV,
+        [""],
+        [
+          "--- RESUMO DO PERIODO ---",
+          "",
+          "",
+          "",
+          "",
+          DateUtils.formatarMinutos(resumo.horasTrabalhadasTotal),
+          DateUtils.formatarMinutos(resumo.saldoFinal),
+          `${resumo.diasRegistrados}/${resumo.diasUteis} dias registrados`,
+          "",
+          escalaInfo.nome,
+        ],
+        [""],
+        [
+          "--- CONFIGURACAO DA ESCALA ---",
+          escalaInfo.nome,
+          escalaInfo.descricao,
+          `${(escalaInfo.horasPorDia / 60).toFixed(1)}h/dia`,
+          escalaInfo.temIntervalo
+            ? `${escalaInfo.intervaloMinutos}min intervalo`
+            : "Sem intervalo",
+          `${escalaInfo.horasSemana}h/semana`,
+          "",
+          "",
+          "",
+          "",
+        ],
       ];
 
-      // Linha de configuração da escala
-      const configEscalaLinha = [
-        "--- CONFIGURAÇÃO DA ESCALA ---", 
-        escalaInfo.nome,
-        escalaInfo.descricao,
-        `${escalaInfo.horasPorDia / 60}h/dia`,
-        escalaInfo.temIntervalo ? `${escalaInfo.intervaloMinutos}min intervalo` : "Sem intervalo",
-        `${escalaInfo.horasSemana}h/semana`,
-        "",
-        "",
-        "",
-        ""
-      ];
-
-      // Combinar todas as linhas
-      const todasLinhas = [
-        cabecalho, 
-        ...linhasCSV, 
-        [""], 
-        resumoLinha, 
-        [""], 
-        configEscalaLinha
-      ];
-
-      // Converter para CSV
-      const csvContent = todasLinhas
-        .map((linha) => linha.map((campo) => `"${campo}"`).join(","))
-        .join("\n");
-
-      // Criar e baixar arquivo
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const csvContent = `\uFEFF${CSVUtils.construirCSV(linhas)}`;
+      const blob = new Blob([csvContent], {
+        type: "text/csv;charset=utf-8;",
+      });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-
-      const nomeArquivo = `horas-extras-${escalaInfo.nome
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, '-')}-${new Date().toISOString().split("T")[0]}.csv`;
+      const nomeArquivo = `horas-extras-${slugify(
+        escalaInfo.nome
+      )}-${DateUtils.normalizarDataChave(new Date())}.csv`;
 
       link.href = url;
       link.download = nomeArquivo;
@@ -255,184 +332,152 @@ export const DataService = {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      alert("✅ Dados exportados com sucesso em formato CSV!");
-      console.log("📤 Exportação concluída:", nomeArquivo);
-
+      alert("Dados exportados com sucesso em CSV.");
     } catch (error) {
-      console.error("❌ Erro ao exportar CSV:", error);
-      alert("❌ Erro ao exportar dados. Tente novamente.");
+      console.error("Erro ao exportar CSV:", error);
+      alert("Não foi possível exportar os dados. Tente novamente.");
     }
   },
 
-  /**
-   * Importa dados de arquivo CSV com suporte a intervalos
-   */
   importarDados: (setRegistros, event) => {
-    const file = event.target.files[0];
+    const file = event.target.files?.[0];
+    const input = event.target;
     if (!file) return;
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
-      alert("❌ Por favor, selecione um arquivo CSV válido.");
+      alert("Selecione um arquivo CSV válido.");
+      input.value = "";
       return;
     }
 
-    console.log("📥 Iniciando importação de:", file.name);
-
     const reader = new FileReader();
+
     reader.onload = (e) => {
       try {
-        const csvContent = e.target.result;
-        const linhas = csvContent.split("\n");
+        const linhas = CSVUtils.parseConteudo(e.target?.result || "");
 
         if (linhas.length < 2) {
-          alert("❌ Arquivo CSV vazio ou inválido.");
+          alert("O arquivo CSV está vazio ou não possui dados válidos.");
           return;
         }
 
-        const cabecalho = linhas[0].split(",").map((col) => col.replace(/"/g, "").trim());
-        const colunasEsperadas = ["Data", "Entrada", "Saída"];
-        const temColunasBasicas = colunasEsperadas.some((col) =>
-          cabecalho.some((header) => header.includes(col))
+        const cabecalho = linhas[0].map((coluna) => normalizarTexto(coluna));
+        const indiceData = cabecalho.findIndex((coluna) => coluna === "data");
+        const indiceEntrada = cabecalho.findIndex(
+          (coluna) => coluna === "entrada"
+        );
+        const indiceSaida = cabecalho.findIndex((coluna) => coluna === "saida");
+        const indiceInicioIntervalo = cabecalho.findIndex((coluna) =>
+          coluna.includes("inicio intervalo")
+        );
+        const indiceFimIntervalo = cabecalho.findIndex((coluna) =>
+          coluna.includes("fim intervalo")
         );
 
-        if (!temColunasBasicas) {
-          alert("❌ Arquivo CSV não possui as colunas esperadas (Data, Entrada, Saída).");
+        if (indiceData < 0 || indiceEntrada < 0 || indiceSaida < 0) {
+          alert(
+            "O CSV precisa conter pelo menos as colunas Data, Entrada e Saida."
+          );
           return;
         }
 
         const registrosImportados = [];
 
-        for (let i = 1; i < linhas.length; i++) {
-          const linha = linhas[i].trim();
-          
-          if (!linha || 
-              linha.startsWith("---") || 
-              linha.includes("RESUMO") || 
-              linha.includes("CONFIGURAÇÃO")) {
-            continue;
+        linhas.slice(1).forEach((campos, indiceLinha) => {
+          const primeiraColuna = normalizarTexto(campos[0]);
+
+          if (
+            !primeiraColuna ||
+            primeiraColuna.startsWith("---") ||
+            primeiraColuna.includes("resumo") ||
+            primeiraColuna.includes("configuracao")
+          ) {
+            return;
           }
 
-          const campos = linha.split(",").map((campo) => campo.replace(/"/g, "").trim());
+          const data = normalizarDataImportada(campos[indiceData]);
+          if (!data) return;
 
-          if (campos.length >= 3 && campos[0] && !campos[0].startsWith("---")) {
-            try {
-              // Processar data
-              let dataFormatada = campos[0];
-              if (dataFormatada.includes("/")) {
-                const [dia, mes, ano] = dataFormatada.split("/");
-                dataFormatada = `${ano}-${mes.padStart(2, "0")}-${dia.padStart(2, "0")}`;
-              }
+          const entrada = campos[indiceEntrada]
+            ? DateUtils.criarDataHoraLocal(data, campos[indiceEntrada])
+            : "";
+          const saida = campos[indiceSaida]
+            ? DateUtils.criarDataHoraLocal(data, campos[indiceSaida])
+            : "";
+          const inicioIntervalo =
+            indiceInicioIntervalo >= 0 && campos[indiceInicioIntervalo]
+              ? DateUtils.criarDataHoraLocal(data, campos[indiceInicioIntervalo])
+              : "";
+          const fimIntervalo =
+            indiceFimIntervalo >= 0 && campos[indiceFimIntervalo]
+              ? DateUtils.criarDataHoraLocal(data, campos[indiceFimIntervalo])
+              : "";
 
-              const entradaStr = campos[1];
-              const saidaStr = campos[2];
-              const inicioIntervaloStr = campos[3] || "";
-              const fimIntervaloStr = campos[4] || "";
+          registrosImportados.push({
+            id: `${DateUtils.gerarIdRegistro()}_${indiceLinha}`,
+            data,
+            entrada,
+            saida,
+            inicioIntervalo,
+            fimIntervalo,
+          });
+        });
 
-              // Processar horários
-              const processarHorario = (horarioStr) => {
-                if (!horarioStr || horarioStr === "") return "";
-                
-                const [hora, min] = horarioStr.split(":").map((x) => parseInt(x));
-                if (!isNaN(hora) && !isNaN(min)) {
-                  const horarioDate = new Date(dataFormatada + "T00:00:00");
-                  horarioDate.setHours(hora, min, 0, 0);
-                  return horarioDate.toISOString();
-                }
-                return "";
-              };
+        const registrosConsolidados =
+          DateUtils.normalizarRegistros(registrosImportados);
 
-              const entradaISO = processarHorario(entradaStr);
-              const saidaISO = processarHorario(saidaStr);
-              const inicioIntervaloISO = processarHorario(inicioIntervaloStr);
-              const fimIntervaloISO = processarHorario(fimIntervaloStr);
-
-              // Criar registro importado com campos de intervalo
-              registrosImportados.push({
-                id: `${Date.now()}_${Math.random().toString(36).substring(2, 9)}_${i}`,
-                data: dataFormatada,
-                entrada: entradaISO,
-                saida: saidaISO,
-                inicioIntervalo: inicioIntervaloISO,
-                fimIntervalo: fimIntervaloISO,
-              });
-              
-            } catch (error) {
-              console.warn(`⚠️ Erro na linha ${i + 1}:`, error);
-              continue;
-            }
-          }
-        }
-
-        if (registrosImportados.length === 0) {
-          alert("❌ Nenhum registro válido encontrado no arquivo CSV.");
+        if (registrosConsolidados.length === 0) {
+          alert("Nenhum registro válido foi encontrado no arquivo.");
           return;
         }
 
         const confirmacao = window.confirm(
-          `📊 Foram encontrados ${registrosImportados.length} registros válidos.\n\n` +
-          `⚠️ Deseja substituir todos os dados atuais pelos dados importados?\n\n` +
-          `Esta ação não pode ser desfeita.`
+          criarMensagemImportacao({
+            registrosImportados,
+            registrosConsolidados,
+          })
         );
-        
+
         if (confirmacao) {
-          setRegistros(registrosImportados);
-          alert(`✅ ${registrosImportados.length} registros importados com sucesso!`);
-          console.log("📥 Importação concluída:", registrosImportados.length, "registros");
+          setRegistros(registrosConsolidados);
+          alert(
+            `${registrosConsolidados.length} registro(s) importado(s) com sucesso.`
+          );
         }
-        
       } catch (error) {
-        console.error("❌ Erro ao processar CSV:", error);
-        alert("❌ Erro ao processar arquivo CSV. Verifique o formato e tente novamente.");
+        console.error("Erro ao processar CSV:", error);
+        alert("Não foi possível processar o arquivo CSV informado.");
+      } finally {
+        input.value = "";
       }
     };
 
     reader.readAsText(file);
-    event.target.value = "";
   },
 
-  // ===============================
-  // GERENCIAMENTO DE DADOS
-  // ===============================
-
-  /**
-   * Remove todos os dados da aplicação
-   */
   limparDados: (setRegistros) => {
     const primeiraConfirmacao = window.confirm(
-      "🗑️ Tem certeza que deseja limpar TODOS os dados?\n\n" +
-      "Esta ação removerá permanentemente:\n" +
-      "• Todos os registros de ponto\n" +
-      "• Histórico de horas trabalhadas\n" +
-      "• Configurações salvas\n\n" +
-      "Esta ação não pode ser desfeita."
+      "Tem certeza que deseja limpar todos os registros e configurações salvas?"
     );
-    
-    if (primeiraConfirmacao) {
-      const segundaConfirmacao = window.confirm(
-        "⚠️ ATENÇÃO: CONFIRMAÇÃO FINAL\n\n" +
-        "Todos os registros serão perdidos permanentemente.\n\n" +
-        "Tem certeza absoluta que deseja continuar?"
+
+    if (!primeiraConfirmacao) return;
+
+    const segundaConfirmacao = window.confirm(
+      "Confirmação final: todos os registros serão removidos permanentemente."
+    );
+
+    if (!segundaConfirmacao) return;
+
+    setRegistros([]);
+
+    try {
+      Object.values(STORAGE_KEYS).forEach((chave) =>
+        localStorage.removeItem(chave)
       );
-      
-      if (segundaConfirmacao) {
-        console.log("🗑️ Iniciando limpeza completa dos dados...");
-        
-        setRegistros([]);
-        
-        try {
-          if (typeof window !== 'undefined' && window.localStorage) {
-            localStorage.removeItem("registrosHorasExtras");
-            localStorage.removeItem("escalaTrabalho");
-            localStorage.removeItem("escalaPersonalizada");
-            console.log("🗑️ localStorage limpo");
-          }
-        } catch (error) {
-          console.warn("⚠️ Erro ao limpar localStorage:", error);
-        }
-        
-        alert("✅ Todos os dados foram removidos com sucesso.");
-        console.log("🗑️ Limpeza concluída");
-      }
+    } catch (error) {
+      console.warn("Não foi possível limpar completamente o armazenamento:", error);
     }
-  }
+
+    alert("Todos os dados da aplicação foram removidos.");
+  },
 };

@@ -93,7 +93,8 @@ export const PDFUtils = {
       pdf.setFont('helvetica', 'normal');
       
       const resumoItems = [
-        `Dias Trabalhados: ${resumo.diasTrabalhados}/${resumo.diasUteis}`,
+        `Dias Registrados: ${resumo.diasRegistrados}/${resumo.diasUteis}`,
+        `Dias com Jornada: ${resumo.diasTrabalhados}`,
         `Horas Trabalhadas: ${DateUtils.formatarMinutos(resumo.horasTrabalhadasTotal)}`,
         `Horas Extras: ${DateUtils.formatarMinutos(resumo.totalExtras)}`,
         `Horas em Débito: ${DateUtils.formatarMinutos(resumo.totalDebito)}`,
@@ -345,19 +346,12 @@ export const PDFUtils = {
           pdf.setFont('helvetica', 'normal');
           
           insights.forEach((insight, index) => {
-            // CORREÇÃO: Melhor tratamento de caracteres especiais
-            const textoLimpo = insight
-              .replace(/[^\w\sÀ-ÿ\-.,:;!?%()]/g, '') // Manter acentos portugueses
-              .replace(/Vocêê/g, 'Você') // Corrigir "Vocêê" para "Você"
-              .replace(/Voc /g, 'Você ') // Corrigir "Voc " para "Você "
-              .replace(/muito/g, 'muito'); // Manter palavras completas
-            
             if (yPos > pageHeight - 30) {
               pdf.addPage();
               yPos = margin;
             }
             
-            pdf.text(`${index + 1}. ${textoLimpo}`, margin + 5, yPos);
+            pdf.text(`${index + 1}. ${insight}`, margin + 5, yPos);
             yPos += 8;
           });
         }
@@ -473,7 +467,8 @@ export const PDFUtils = {
       pdf.setFontSize(12);
       
       const items = [
-        `Dias Trabalhados: ${resumo.diasTrabalhados}/${resumo.diasUteis}`,
+        `Dias Registrados: ${resumo.diasRegistrados}/${resumo.diasUteis}`,
+        `Dias com Jornada: ${resumo.diasTrabalhados}`,
         `Horas Trabalhadas: ${DateUtils.formatarMinutos(resumo.horasTrabalhadasTotal)}`,
         `Horas Extras: ${DateUtils.formatarMinutos(resumo.totalExtras)}`,
         `Horas em Débito: ${DateUtils.formatarMinutos(resumo.totalDebito)}`,

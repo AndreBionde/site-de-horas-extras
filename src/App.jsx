@@ -8,7 +8,6 @@ import { EscalaPersonalizada } from "./components/EscalaPersonalizada";
 import { useData } from "./hooks/useData";
 import { DataService } from "./services/dataService";
 import { DateUtils } from "./utils/dateUtils";
-import { MESES } from "./constants/constants";
 import "./index.css";
 
 /**
@@ -94,9 +93,12 @@ function App() {
    */
   const handleAtualizarRegistro = useCallback(
     (id, campo, valor) => {
-      DataService.atualizarRegistro(setRegistros, id, campo, valor);
+      DataService.atualizarRegistro(registros, setRegistros, id, campo, valor, {
+        mesAtual,
+        anoAtual,
+      });
     },
-    [setRegistros]
+    [registros, setRegistros, mesAtual, anoAtual]
   );
 
   /**
@@ -166,6 +168,7 @@ function App() {
           escalaAtual={escalaAtual}
           setEscalaAtual={setEscalaAtual}
           onAdicionarRegistro={handleAdicionarRegistro}
+          diasRegistrados={resumo.diasRegistrados}
           diasTrabalhados={resumo.diasTrabalhados}
           onExportarDados={handleExportarDados}
           onImportarDados={handleImportarDados}
@@ -177,13 +180,21 @@ function App() {
 
         {/* Cards de resumo */}
         <section className="summary-section">
+          <div className="section-intro">
+            <span className="section-kicker">Resumo do Periodo</span>
+            <h2 className="section-title">Visao consolidada da sua jornada</h2>
+            <p className="section-description">
+              Registros, saldo e meta do mes atualizados em tempo real.
+            </p>
+          </div>
+
           <div className="summary-grid">
             <SummaryCard
-              title="Dias Trabalhados"
-              value={`${resumo.diasTrabalhados}/${resumo.diasUteis}`}
+              title="Dias Registrados"
+              value={`${resumo.diasRegistrados}/${resumo.diasUteis}`}
               type="neutral"
               icon="calendar"
-              subtitle={`${MESES[mesAtual]} ${anoAtual}`}
+              subtitle={`${resumo.diasTrabalhados} com jornada preenchida`}
             />
 
             <SummaryCard
@@ -202,7 +213,9 @@ function App() {
               type="positive"
               icon="trend-up"
               subtitle={
-                resumo.totalExtras > 0 ? "Saldo positivo" : "Sem extras"
+                resumo.totalExtras > 0
+                  ? "Acima da jornada prevista"
+                  : "Sem extras no periodo"
               }
             />
 
@@ -223,7 +236,7 @@ function App() {
                   ? "trend-down"
                   : "activity"
               }
-              subtitle={`${resumo.percentualCumprido}% da meta`}
+              subtitle={`${resumo.percentualCumprido}% da meta no periodo`}
             />
           </div>
         </section>
@@ -267,6 +280,10 @@ function App() {
           <p>
             Sistema de Controle de Horas Extras - Escala atual:{" "}
             <strong>{resumo.escalaInfo?.nome || "Carregando..."}</strong>
+          </p>
+          <p>
+            {resumo.diasRegistrados} registro(s) neste periodo, sendo{" "}
+            {resumo.diasTrabalhados} com jornada completa.
           </p>
           {resumo.escalaInfo?.temIntervalo && (
             <p>

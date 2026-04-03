@@ -1,66 +1,61 @@
-import { Clock, Sun, Moon } from "lucide-react";
-import { useState, useEffect } from "react";
+import { Clock, Moon, ShieldCheck, Sun, WifiOff } from "lucide-react";
+import { useEffect, useState } from "react";
 
-/**
- * Hook para gerenciar o tema da aplicação
- */
 const useTheme = () => {
   const [theme, setTheme] = useState(() => {
-    // Verifica se há tema salvo no localStorage
-    const savedTheme = localStorage.getItem("theme");
-    if (savedTheme) return savedTheme;
+    if (typeof window === "undefined") return "light";
 
-    // Caso contrário, usa a preferência do sistema
+    const temaSalvo = localStorage.getItem("theme");
+    if (temaSalvo) return temaSalvo;
+
     return window.matchMedia("(prefers-color-scheme: light)").matches
       ? "light"
       : "dark";
   });
 
   useEffect(() => {
-    // Aplica o tema no documento
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("theme", theme);
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme((prevTheme) => (prevTheme === "dark" ? "light" : "dark"));
+  return {
+    theme,
+    toggleTheme: () =>
+      setTheme((temaAtual) => (temaAtual === "dark" ? "light" : "dark")),
   };
-
-  return { theme, toggleTheme };
 };
 
-/**
- * Componente Header - Cabeçalho principal da aplicação com toggle de tema
- *
- * Responsável por exibir a identidade visual da aplicação:
- * - Título principal com ícone temático
- * - Descrição das funcionalidades principais
- * - Botão para alternar entre tema claro e escuro
- */
 export const Header = () => {
   const { theme, toggleTheme } = useTheme();
 
   return (
     <header className="header">
       <div className="header-container">
-        {/* Título principal com ícone e botão de tema */}
+        <div className="header-eyebrow">
+          <span className="header-badge">Controle Inteligente</span>
+          <span className="header-badge subtle">Dados locais e privados</span>
+        </div>
+
         <div className="header-title-wrapper">
           <div className="header-icon">
             <Clock size={32} aria-hidden="true" />
           </div>
 
-          <h1 className="header-title">Controle de Horas Extras</h1>
+          <div className="header-copy">
+            <h1 className="header-title">Controle de Horas Extras</h1>
+            <p className="header-subtitle">
+              Registre sua jornada com mais clareza, acompanhe o saldo do periodo
+              e exporte relatorios com consistencia.
+            </p>
+          </div>
 
-          {/* Botão de alternância de tema */}
           <button
             className="theme-toggle"
             onClick={toggleTheme}
             aria-label={`Alternar para tema ${
               theme === "dark" ? "claro" : "escuro"
             }`}
-            title={`Alternar para tema ${
-              theme === "dark" ? "claro" : "escuro"
-            }`}
+            title={`Alternar para tema ${theme === "dark" ? "claro" : "escuro"}`}
           >
             <Sun
               size={20}
@@ -77,10 +72,20 @@ export const Header = () => {
           </button>
         </div>
 
-        {/* Subtítulo descritivo */}
-        <p className="header-subtitle">
-          Dashboard avançado com relatórios e gráficos interativos
-        </p>
+        <div className="header-highlights">
+          <div className="highlight-chip">
+            <ShieldCheck size={16} />
+            Regras mais confiaveis
+          </div>
+          <div className="highlight-chip">
+            <WifiOff size={16} />
+            Fluxo preparado para uso offline
+          </div>
+          <div className="highlight-chip">
+            <Clock size={16} />
+            Escalas flexiveis e PDF/CSV
+          </div>
+        </div>
       </div>
     </header>
   );
