@@ -1,4 +1,3 @@
-import { STORAGE_KEYS } from "../constants/constants";
 import { PDFUtils } from "../utils/PDFUtils";
 import { CSVUtils } from "../utils/csvUtils";
 import { DateUtils } from "../utils/dateUtils";
@@ -33,196 +32,29 @@ const normalizarDataImportada = (valor) => {
   return DateUtils.normalizarDataChave(texto);
 };
 
-const criarMensagemImportacao = ({
-  registrosImportados,
-  registrosConsolidados,
-}) => {
-  const duplicadosConsolidados =
-    registrosImportados.length - registrosConsolidados.length;
-  const partes = [
-    `Foram encontrados ${registrosImportados.length} registro(s) válido(s).`,
-  ];
-
-  if (duplicadosConsolidados > 0) {
-    partes.push(
-      `${duplicadosConsolidados} data(s) duplicada(s) foram consolidadas automaticamente.`
-    );
-  }
-
-  partes.push("Deseja substituir os dados atuais pelos dados importados?");
-
-  return partes.join("\n\n");
-};
-
 export const DataService = {
-  adicionarRegistro: (
-    registros,
-    setRegistros,
+  gerarPDF: async (
+    registrosMes,
     resumo,
     mesAtual,
     anoAtual,
-    escalaAtual
+    escalaAtual,
+    escalaPersonalizada = null
   ) => {
-    if (resumo.diasRegistrados >= resumo.diasUteis) {
-      alert(
-        `Todos os ${resumo.diasUteis} dias úteis disponíveis para este período já possuem registro.`
-      );
-      return;
-    }
-
-    const proximaData = DateUtils.encontrarProximaDataDisponivel(
-      registros,
-      mesAtual,
-      anoAtual,
-      escalaAtual
-    );
-
-    if (!proximaData) {
-      alert(
-        "Não há mais dias úteis livres neste período. Revise registros existentes antes de adicionar outro dia."
-      );
-      return;
-    }
-
-    const novoRegistro = {
-      id: DateUtils.gerarIdRegistro(),
-      data: proximaData,
-      entrada: "",
-      saida: "",
-      inicioIntervalo: "",
-      fimIntervalo: "",
-    };
-
-    setRegistros((registrosAtuais) =>
-      DateUtils.normalizarRegistros([...registrosAtuais, novoRegistro])
-    );
-  },
-
-  removerRegistro: (setRegistros, id) => {
-    const confirmacao = window.confirm(
-      "Tem certeza que deseja excluir este registro?\n\nEsta ação não pode ser desfeita."
-    );
-
-    if (!confirmacao) return;
-
-    setRegistros((registrosAtuais) =>
-      registrosAtuais.filter((registro) => registro.id !== id)
-    );
-  },
-
-  atualizarRegistro: (
-    registros,
-    setRegistros,
-    id,
-    campo,
-    valor,
-    contexto = {}
-  ) => {
-    const registroAtual = registros.find((registro) => registro.id === id);
-    if (!registroAtual) return false;
-
-    let valorFinal = valor;
-
-    if (campo === "data") {
-      valorFinal = DateUtils.normalizarDataChave(valor);
-
-      if (!valorFinal) {
-        alert("A data informada é inválida.");
-        return false;
-      }
-
-      if (
-        Number.isInteger(contexto.mesAtual) &&
-        Number.isInteger(contexto.anoAtual) &&
-        !DateUtils.isMesmoPeriodo(valorFinal, contexto.mesAtual, contexto.anoAtual)
-      ) {
-        alert("A data precisa permanecer dentro do mês selecionado.");
-        return false;
-      }
-
-      const jaExisteNoDia = registros.some(
-        (registro) => registro.id !== id && registro.data === valorFinal
-      );
-
-      if (jaExisteNoDia) {
-        alert("Já existe um registro para esta data. Cada dia pode ter apenas um lançamento.");
-        return false;
-      }
-    }
-
-    setRegistros((registrosAtuais) =>
-      registrosAtuais.map((registro) =>
-        registro.id === id
-          ? campo === "data"
-            ? {
-                ...registro,
-                data: valorFinal,
-                entrada: registro.entrada
-                  ? DateUtils.criarDataHoraLocal(
-                      valorFinal,
-                      DateUtils.extrairHorario(registro.entrada)
-                    )
-                  : "",
-                saida: registro.saida
-                  ? DateUtils.criarDataHoraLocal(
-                      valorFinal,
-                      DateUtils.extrairHorario(registro.saida)
-                    )
-                  : "",
-                inicioIntervalo: registro.inicioIntervalo
-                  ? DateUtils.criarDataHoraLocal(
-                      valorFinal,
-                      DateUtils.extrairHorario(registro.inicioIntervalo)
-                    )
-                  : "",
-                fimIntervalo: registro.fimIntervalo
-                  ? DateUtils.criarDataHoraLocal(
-                      valorFinal,
-                      DateUtils.extrairHorario(registro.fimIntervalo)
-                    )
-                  : "",
-              }
-            : { ...registro, [campo]: valorFinal }
-          : registro
-      )
-    );
-
-    return true;
-  },
-
-  handleTimeChange: (registros, setRegistros, id, campo, valor) => {
-    if (!valor) {
-      DataService.atualizarRegistro(registros, setRegistros, id, campo, "");
-      return;
-    }
-
-    const registro = registros.find((item) => item.id === id);
-    if (!registro) return;
-
-    const valorNormalizado = DateUtils.criarDataHoraLocal(registro.data, valor);
-    DataService.atualizarRegistro(
-      registros,
-      setRegistros,
-      id,
-      campo,
-      valorNormalizado
-    );
-  },
-
-  gerarPDF: async (registrosMes, resumo, mesAtual, anoAtual, escalaAtual) => {
     try {
       const sucesso = await PDFUtils.gerarRelatorioPDF(
         registrosMes,
         resumo,
         mesAtual,
         anoAtual,
-        escalaAtual
+        escalaAtual,
+        escalaPersonalizada
       );
 
       alert(
         sucesso
-          ? "Relatório PDF gerado com sucesso."
-          : "Não foi possível gerar o relatório PDF."
+          ? "Relatorio PDF gerado com sucesso."
+          : "Nao foi possivel gerar o relatorio PDF."
       );
     } catch (error) {
       console.error("Erro ao gerar PDF:", error);
@@ -230,9 +62,17 @@ export const DataService = {
     }
   },
 
-  exportarDados: (registros, resumo, escalaAtual) => {
+  exportarDados: (
+    registros,
+    resumo,
+    escalaAtual,
+    escalaPersonalizada = null
+  ) => {
     try {
-      const escalaInfo = DateUtils.obterEscalaInfo(escalaAtual);
+      const escalaInfo = DateUtils.obterEscalaInfo(
+        escalaAtual,
+        escalaPersonalizada
+      );
 
       const cabecalho = [
         "Data",
@@ -298,35 +138,18 @@ export const DataService = {
           "",
           escalaInfo.nome,
         ],
-        [""],
-        [
-          "--- CONFIGURACAO DA ESCALA ---",
-          escalaInfo.nome,
-          escalaInfo.descricao,
-          `${(escalaInfo.horasPorDia / 60).toFixed(1)}h/dia`,
-          escalaInfo.temIntervalo
-            ? `${escalaInfo.intervaloMinutos}min intervalo`
-            : "Sem intervalo",
-          `${escalaInfo.horasSemana}h/semana`,
-          "",
-          "",
-          "",
-          "",
-        ],
       ];
 
       const csvContent = `\uFEFF${CSVUtils.construirCSV(linhas)}`;
-      const blob = new Blob([csvContent], {
-        type: "text/csv;charset=utf-8;",
-      });
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      const nomeArquivo = `horas-extras-${slugify(
+
+      link.href = url;
+      link.download = `horas-extras-${slugify(
         escalaInfo.nome
       )}-${DateUtils.normalizarDataChave(new Date())}.csv`;
 
-      link.href = url;
-      link.download = nomeArquivo;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -335,149 +158,119 @@ export const DataService = {
       alert("Dados exportados com sucesso em CSV.");
     } catch (error) {
       console.error("Erro ao exportar CSV:", error);
-      alert("Não foi possível exportar os dados. Tente novamente.");
+      alert("Nao foi possivel exportar os dados.");
     }
   },
 
-  importarDados: (setRegistros, event) => {
+  importarDados: async (event) => {
     const file = event.target.files?.[0];
     const input = event.target;
-    if (!file) return;
+
+    if (!file) return null;
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
-      alert("Selecione um arquivo CSV válido.");
+      alert("Selecione um arquivo CSV valido.");
       input.value = "";
-      return;
+      return null;
     }
 
-    const reader = new FileReader();
+    return new Promise((resolve) => {
+      const reader = new FileReader();
 
-    reader.onload = (e) => {
-      try {
-        const linhas = CSVUtils.parseConteudo(e.target?.result || "");
-
-        if (linhas.length < 2) {
-          alert("O arquivo CSV está vazio ou não possui dados válidos.");
-          return;
-        }
-
-        const cabecalho = linhas[0].map((coluna) => normalizarTexto(coluna));
-        const indiceData = cabecalho.findIndex((coluna) => coluna === "data");
-        const indiceEntrada = cabecalho.findIndex(
-          (coluna) => coluna === "entrada"
-        );
-        const indiceSaida = cabecalho.findIndex((coluna) => coluna === "saida");
-        const indiceInicioIntervalo = cabecalho.findIndex((coluna) =>
-          coluna.includes("inicio intervalo")
-        );
-        const indiceFimIntervalo = cabecalho.findIndex((coluna) =>
-          coluna.includes("fim intervalo")
-        );
-
-        if (indiceData < 0 || indiceEntrada < 0 || indiceSaida < 0) {
-          alert(
-            "O CSV precisa conter pelo menos as colunas Data, Entrada e Saida."
-          );
-          return;
-        }
-
-        const registrosImportados = [];
-
-        linhas.slice(1).forEach((campos, indiceLinha) => {
-          const primeiraColuna = normalizarTexto(campos[0]);
-
-          if (
-            !primeiraColuna ||
-            primeiraColuna.startsWith("---") ||
-            primeiraColuna.includes("resumo") ||
-            primeiraColuna.includes("configuracao")
-          ) {
+      reader.onload = (loadEvent) => {
+        try {
+          const linhas = CSVUtils.parseConteudo(loadEvent.target?.result || "");
+          if (linhas.length < 2) {
+            alert("O arquivo CSV esta vazio ou nao possui dados validos.");
+            resolve(null);
             return;
           }
 
-          const data = normalizarDataImportada(campos[indiceData]);
-          if (!data) return;
-
-          const entrada = campos[indiceEntrada]
-            ? DateUtils.criarDataHoraLocal(data, campos[indiceEntrada])
-            : "";
-          const saida = campos[indiceSaida]
-            ? DateUtils.criarDataHoraLocal(data, campos[indiceSaida])
-            : "";
-          const inicioIntervalo =
-            indiceInicioIntervalo >= 0 && campos[indiceInicioIntervalo]
-              ? DateUtils.criarDataHoraLocal(data, campos[indiceInicioIntervalo])
-              : "";
-          const fimIntervalo =
-            indiceFimIntervalo >= 0 && campos[indiceFimIntervalo]
-              ? DateUtils.criarDataHoraLocal(data, campos[indiceFimIntervalo])
-              : "";
-
-          registrosImportados.push({
-            id: `${DateUtils.gerarIdRegistro()}_${indiceLinha}`,
-            data,
-            entrada,
-            saida,
-            inicioIntervalo,
-            fimIntervalo,
-          });
-        });
-
-        const registrosConsolidados =
-          DateUtils.normalizarRegistros(registrosImportados);
-
-        if (registrosConsolidados.length === 0) {
-          alert("Nenhum registro válido foi encontrado no arquivo.");
-          return;
-        }
-
-        const confirmacao = window.confirm(
-          criarMensagemImportacao({
-            registrosImportados,
-            registrosConsolidados,
-          })
-        );
-
-        if (confirmacao) {
-          setRegistros(registrosConsolidados);
-          alert(
-            `${registrosConsolidados.length} registro(s) importado(s) com sucesso.`
+          const cabecalho = linhas[0].map((coluna) => normalizarTexto(coluna));
+          const indiceData = cabecalho.findIndex((coluna) => coluna === "data");
+          const indiceEntrada = cabecalho.findIndex(
+            (coluna) => coluna === "entrada"
           );
+          const indiceSaida = cabecalho.findIndex((coluna) => coluna === "saida");
+          const indiceInicioIntervalo = cabecalho.findIndex((coluna) =>
+            coluna.includes("inicio intervalo")
+          );
+          const indiceFimIntervalo = cabecalho.findIndex((coluna) =>
+            coluna.includes("fim intervalo")
+          );
+
+          if (indiceData < 0 || indiceEntrada < 0 || indiceSaida < 0) {
+            alert(
+              "O CSV precisa conter pelo menos as colunas Data, Entrada e Saida."
+            );
+            resolve(null);
+            return;
+          }
+
+          const registrosImportados = [];
+
+          linhas.slice(1).forEach((campos, indiceLinha) => {
+            const primeiraColuna = normalizarTexto(campos[0]);
+
+            if (
+              !primeiraColuna ||
+              primeiraColuna.startsWith("---") ||
+              primeiraColuna.includes("resumo") ||
+              primeiraColuna.includes("configuracao")
+            ) {
+              return;
+            }
+
+            const data = normalizarDataImportada(campos[indiceData]);
+            if (!data) return;
+
+            registrosImportados.push({
+              id: `${data}_${indiceLinha}`,
+              data,
+              entrada: campos[indiceEntrada]
+                ? DateUtils.criarDataHoraLocal(data, campos[indiceEntrada])
+                : "",
+              saida: campos[indiceSaida]
+                ? DateUtils.criarDataHoraLocal(data, campos[indiceSaida])
+                : "",
+              inicioIntervalo:
+                indiceInicioIntervalo >= 0 && campos[indiceInicioIntervalo]
+                  ? DateUtils.criarDataHoraLocal(
+                      data,
+                      campos[indiceInicioIntervalo]
+                    )
+                  : "",
+              fimIntervalo:
+                indiceFimIntervalo >= 0 && campos[indiceFimIntervalo]
+                  ? DateUtils.criarDataHoraLocal(data, campos[indiceFimIntervalo])
+                  : "",
+            });
+          });
+
+          const registrosConsolidados =
+            DateUtils.normalizarRegistros(registrosImportados);
+
+          if (registrosConsolidados.length === 0) {
+            alert("Nenhum registro valido foi encontrado no arquivo.");
+            resolve(null);
+            return;
+          }
+
+          const confirmar = window.confirm(
+            `Foram encontrados ${registrosConsolidados.length} registro(s) valido(s).\n\nDeseja substituir os registros atuais pelo conteudo importado?`
+          );
+
+          resolve(confirmar ? registrosConsolidados : null);
+        } catch (error) {
+          console.error("Erro ao processar CSV:", error);
+          alert("Nao foi possivel processar o arquivo CSV informado.");
+          resolve(null);
+        } finally {
+          input.value = "";
         }
-      } catch (error) {
-        console.error("Erro ao processar CSV:", error);
-        alert("Não foi possível processar o arquivo CSV informado.");
-      } finally {
-        input.value = "";
-      }
-    };
+      };
 
-    reader.readAsText(file);
-  },
-
-  limparDados: (setRegistros) => {
-    const primeiraConfirmacao = window.confirm(
-      "Tem certeza que deseja limpar todos os registros e configurações salvas?"
-    );
-
-    if (!primeiraConfirmacao) return;
-
-    const segundaConfirmacao = window.confirm(
-      "Confirmação final: todos os registros serão removidos permanentemente."
-    );
-
-    if (!segundaConfirmacao) return;
-
-    setRegistros([]);
-
-    try {
-      Object.values(STORAGE_KEYS).forEach((chave) =>
-        localStorage.removeItem(chave)
-      );
-    } catch (error) {
-      console.warn("Não foi possível limpar completamente o armazenamento:", error);
-    }
-
-    alert("Todos os dados da aplicação foram removidos.");
+      reader.readAsText(file);
+    });
   },
 };

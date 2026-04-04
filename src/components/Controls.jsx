@@ -32,6 +32,7 @@ export const Controls = ({
   onGerarPDF,
   diasUteis,
   onAbrirEscalaPersonalizada,
+  escalaPersonalizada,
 }) => {
   const anos = React.useMemo(() => {
     const anoAtualSistema = new Date().getFullYear();
@@ -45,11 +46,11 @@ export const Controls = ({
 
   const escalaInfo = React.useMemo(() => {
     if (escalaAtual === "escala_personalizada") {
-      return DateUtils.obterEscalaInfo(escalaAtual);
+      return DateUtils.obterEscalaInfo(escalaAtual, escalaPersonalizada);
     }
 
     return ESCALAS_TRABALHO.find((escala) => escala.id === escalaAtual) || ESCALAS_TRABALHO[0];
-  }, [escalaAtual]);
+  }, [escalaAtual, escalaPersonalizada]);
 
   const handleMesChange = React.useCallback(
     (event) => setMesAtual(Number(event.target.value)),
@@ -103,7 +104,7 @@ export const Controls = ({
   }, [onAbrirEscalaPersonalizada]);
 
   const textoAdicionar = podeAdicionarDia
-    ? "Adicionar Dia"
+    ? "Adicionar registro"
     : `Limite (${diasRegistrados}/${diasUteis})`;
 
   const tooltipAdicionar = !podeAdicionarDia
@@ -120,7 +121,7 @@ export const Controls = ({
           <div className="controls-config">
             <label className="controls-label">
               <Settings size={20} aria-hidden="true" />
-              Configuracoes
+              Jornada de referencia
             </label>
 
             <div className="controls-scale-selector">
@@ -177,7 +178,7 @@ export const Controls = ({
           </div>
 
           <div className="controls-period">
-            <label className="controls-label">Periodo de Analise</label>
+            <label className="controls-label">Periodo em foco</label>
 
             <div className="controls-selects">
               <select
@@ -214,10 +215,10 @@ export const Controls = ({
                 {diasRegistrados}/{diasUteis} dias registrados
               </span>
               <span className="period-detail period-detail-secondary">
-                {diasTrabalhados} com jornada preenchida
+                {diasTrabalhados} com horarios completos
               </span>
               {diasRegistrados === diasUteis && (
-                <span className="period-complete">Periodo completo</span>
+                <span className="period-complete">Periodo preenchido</span>
               )}
             </div>
           </div>
@@ -243,7 +244,7 @@ export const Controls = ({
               aria-label="Gerar relatorio em PDF"
             >
               <FileText size={16} aria-hidden="true" />
-              Gerar PDF
+              Baixar PDF
             </button>
 
             <button
@@ -253,7 +254,7 @@ export const Controls = ({
               aria-label="Exportar dados em CSV"
             >
               <Download size={16} aria-hidden="true" />
-              Exportar CSV
+              Baixar CSV
             </button>
 
             <button
@@ -282,7 +283,7 @@ export const Controls = ({
               aria-label="Limpar todos os dados registrados"
             >
               <Trash2 size={16} aria-hidden="true" />
-              Limpar
+              Limpar tudo
             </button>
           </div>
         </div>

@@ -73,13 +73,27 @@ const useScreenSize = () => {
   return screenSize;
 };
 
-export const Dashboard = ({ dados, resumo, mes, ano, escalaAtual }) => {
+export const Dashboard = ({
+  dados,
+  resumo,
+  mes,
+  ano,
+  escalaAtual,
+  escalaPersonalizada,
+}) => {
   const [graficoAtivo, setGraficoAtivo] = useState("linha");
   const { isMobile, isSmall, isExtraSmall } = useScreenSize();
 
   const dadosGraficos = useMemo(
-    () => DateUtils.gerarDadosGraficos(dados, mes, ano, escalaAtual),
-    [dados, mes, ano, escalaAtual]
+    () =>
+      DateUtils.gerarDadosGraficos(
+        dados,
+        mes,
+        ano,
+        escalaAtual,
+        escalaPersonalizada
+      ),
+    [dados, mes, ano, escalaAtual, escalaPersonalizada]
   );
 
   const dadosPizza = useMemo(

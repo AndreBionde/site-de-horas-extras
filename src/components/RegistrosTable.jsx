@@ -9,12 +9,13 @@ export const RegistrosTable = ({
   onRemoverRegistro,
   onHandleTimeChange,
   escalaAtual,
+  escalaPersonalizada,
 }) => {
   const [alertas, setAlertas] = useState({});
 
   const escalaInfo = useMemo(
-    () => DateUtils.obterEscalaInfo(escalaAtual),
-    [escalaAtual]
+    () => DateUtils.obterEscalaInfo(escalaAtual, escalaPersonalizada),
+    [escalaAtual, escalaPersonalizada]
   );
 
   useEffect(() => {
@@ -52,8 +53,8 @@ export const RegistrosTable = ({
       <div className="table-container">
         <div className="empty-state">
           <Calendar size={48} className="empty-state-icon" />
-          <h3>Nenhum registro encontrado</h3>
-          <p>Use o botao "Adicionar Dia" para criar o primeiro lancamento.</p>
+          <h3>Nenhum registro neste periodo</h3>
+          <p>Use o botao "Adicionar registro" para comecar a preencher a sua jornada.</p>
         </div>
       </div>
     );

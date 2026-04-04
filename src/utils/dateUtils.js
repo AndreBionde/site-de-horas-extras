@@ -1,8 +1,4 @@
-import {
-  ESCALAS_TRABALHO,
-  ESCALA_PADRAO,
-  STORAGE_KEYS,
-} from "../constants/constants";
+import { ESCALAS_TRABALHO, ESCALA_PADRAO } from "../constants/constants";
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const LOCAL_DATETIME_PATTERN =
@@ -264,24 +260,11 @@ export const DateUtils = {
     return Math.max(0, minutosIntervalo);
   },
 
-  obterEscalaInfo: (escalaId) => {
+  obterEscalaInfo: (escalaId, escalaPersonalizada = null) => {
     const escalaSelecionada = escalaId || ESCALA_PADRAO;
 
-    if (
-      escalaSelecionada === "escala_personalizada" &&
-      typeof window !== "undefined"
-    ) {
-      const configPersonalizada = localStorage.getItem(
-        STORAGE_KEYS.ESCALA_PERSONALIZADA
-      );
-
-      if (configPersonalizada) {
-        try {
-          return JSON.parse(configPersonalizada);
-        } catch (error) {
-          console.error("Erro ao carregar escala personalizada:", error);
-        }
-      }
+    if (escalaSelecionada === "escala_personalizada" && escalaPersonalizada) {
+      return escalaPersonalizada;
     }
 
     return (
@@ -291,16 +274,28 @@ export const DateUtils = {
     );
   },
 
-  ehDiaUtilDaEscala: (data, escalaId = ESCALA_PADRAO) => {
+  ehDiaUtilDaEscala: (
+    data,
+    escalaId = ESCALA_PADRAO,
+    escalaPersonalizada = null
+  ) => {
     const dataObj = parseData(data);
     if (!dataObj) return false;
 
-    const escalaInfo = DateUtils.obterEscalaInfo(escalaId);
+    const escalaInfo = DateUtils.obterEscalaInfo(escalaId, escalaPersonalizada);
     return escalaInfo.diasUteis.includes(dataObj.getDay());
   },
 
-  obterDiasUteis: (mes, ano, escalaId = ESCALA_PADRAO) => {
-    const escalaInfo = DateUtils.obterEscalaInfo(escalaId);
+  obterDiasUteis: (
+    mes,
+    ano,
+    escalaId = ESCALA_PADRAO,
+    escalaPersonalizada = null
+  ) => {
+    const escalaInfo = DateUtils.obterEscalaInfo(
+      escalaId,
+      escalaPersonalizada
+    );
     const diasNoMes = new Date(ano, mes + 1, 0).getDate();
     let diasUteis = 0;
 
@@ -314,9 +309,22 @@ export const DateUtils = {
     return diasUteis;
   },
 
-  calcularHorasEsperadas: (mes, ano, escalaId = ESCALA_PADRAO) => {
-    const diasUteis = DateUtils.obterDiasUteis(mes, ano, escalaId);
-    const escalaInfo = DateUtils.obterEscalaInfo(escalaId);
+  calcularHorasEsperadas: (
+    mes,
+    ano,
+    escalaId = ESCALA_PADRAO,
+    escalaPersonalizada = null
+  ) => {
+    const diasUteis = DateUtils.obterDiasUteis(
+      mes,
+      ano,
+      escalaId,
+      escalaPersonalizada
+    );
+    const escalaInfo = DateUtils.obterEscalaInfo(
+      escalaId,
+      escalaPersonalizada
+    );
 
     return diasUteis * escalaInfo.horasPorDia;
   },
@@ -325,7 +333,8 @@ export const DateUtils = {
     registros,
     mes,
     ano,
-    escalaId = ESCALA_PADRAO
+    escalaId = ESCALA_PADRAO,
+    escalaPersonalizada = null
   ) => {
     const datasOcupadas = new Set(
       (Array.isArray(registros) ? registros : [])
@@ -342,7 +351,7 @@ export const DateUtils = {
       const dataChave = construirDateKey(ano, mes + 1, dia);
 
       if (
-        DateUtils.ehDiaUtilDaEscala(dataChave, escalaId) &&
+        DateUtils.ehDiaUtilDaEscala(dataChave, escalaId, escalaPersonalizada) &&
         !datasOcupadas.has(dataChave)
       ) {
         return dataChave;
@@ -353,7 +362,7 @@ export const DateUtils = {
       const dataChave = construirDateKey(ano, mes + 1, dia);
 
       if (
-        DateUtils.ehDiaUtilDaEscala(dataChave, escalaId) &&
+        DateUtils.ehDiaUtilDaEscala(dataChave, escalaId, escalaPersonalizada) &&
         !datasOcupadas.has(dataChave)
       ) {
         return dataChave;
@@ -453,8 +462,14 @@ export const DateUtils = {
     return saidaDate.getTime() < entradaDate.getTime();
   },
 
-  gerarDadosGraficos: (registros, mes, ano, escalaId = ESCALA_PADRAO) => {
-    const escalaInfo = DateUtils.obterEscalaInfo(escalaId);
+  gerarDadosGraficos: (
+    registros,
+    mes,
+    ano,
+    escalaId = ESCALA_PADRAO,
+    escalaPersonalizada = null
+  ) => {
+    const escalaInfo = DateUtils.obterEscalaInfo(escalaId, escalaPersonalizada);
     const metaDiaria = escalaInfo.horasPorDia;
     const diasNoMes = new Date(ano, mes + 1, 0).getDate();
     const registrosPorData = new Map(
@@ -528,8 +543,13 @@ export const DateUtils = {
     return horas * 60 + minutos;
   },
 
-  obterExtremosDiasUteis: (mes, ano, escalaId = ESCALA_PADRAO) => {
-    const escalaInfo = DateUtils.obterEscalaInfo(escalaId);
+  obterExtremosDiasUteis: (
+    mes,
+    ano,
+    escalaId = ESCALA_PADRAO,
+    escalaPersonalizada = null
+  ) => {
+    const escalaInfo = DateUtils.obterEscalaInfo(escalaId, escalaPersonalizada);
     const diasNoMes = new Date(ano, mes + 1, 0).getDate();
 
     let primeiroDiaUtil = null;
@@ -549,11 +569,15 @@ export const DateUtils = {
     return {
       primeiro: primeiroDiaUtil,
       ultimo: ultimoDiaUtil,
-      total: DateUtils.obterDiasUteis(mes, ano, escalaId),
+      total: DateUtils.obterDiasUteis(mes, ano, escalaId, escalaPersonalizada),
     };
   },
 
-  calcularEstatisticas: (registros, escalaId = ESCALA_PADRAO) => {
+  calcularEstatisticas: (
+    registros,
+    escalaId = ESCALA_PADRAO,
+    escalaPersonalizada = null
+  ) => {
     const estatisticasVazias = {
       mediaDiaria: 0,
       maiorJornada: 0,
@@ -568,7 +592,7 @@ export const DateUtils = {
       return estatisticasVazias;
     }
 
-    const escalaInfo = DateUtils.obterEscalaInfo(escalaId);
+    const escalaInfo = DateUtils.obterEscalaInfo(escalaId, escalaPersonalizada);
     const jornadas = registros
       .map((registro) => ({
         horas: DateUtils.calcularHorasTrabalhadas(

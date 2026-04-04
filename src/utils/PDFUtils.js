@@ -18,10 +18,20 @@ export const PDFUtils = {
   /**
    * Gerar relatório PDF completo com suporte a todas as escalas e funcionalidades
    */
-  gerarRelatorioPDF: async (dados, resumo, mes, ano, escalaAtual) => {
+  gerarRelatorioPDF: async (
+    dados,
+    resumo,
+    mes,
+    ano,
+    escalaAtual,
+    escalaPersonalizada = null
+  ) => {
     try {
       // Obter informações completas da escala atual
-      const escalaInfo = DateUtils.obterEscalaInfo(escalaAtual);
+      const escalaInfo = DateUtils.obterEscalaInfo(
+        escalaAtual,
+        escalaPersonalizada
+      );
       console.log('📄 Gerando PDF para escala:', escalaInfo.nome);
 
       // Criar nova instância do jsPDF
@@ -109,7 +119,11 @@ export const PDFUtils = {
       });
       
       // Calcular estatísticas adicionais
-      const estatisticas = DateUtils.calcularEstatisticas(dados, escalaAtual);
+      const estatisticas = DateUtils.calcularEstatisticas(
+        dados,
+        escalaAtual,
+        escalaPersonalizada
+      );
       
       yPos += 10;
       pdf.setFontSize(14);
@@ -443,9 +457,18 @@ export const PDFUtils = {
   /**
    * Gerar PDF com resumo simples (versão mais leve) - Atualizada
    */
-  gerarResumoSimples: async (resumo, mes, ano, escalaAtual) => {
+  gerarResumoSimples: async (
+    resumo,
+    mes,
+    ano,
+    escalaAtual,
+    escalaPersonalizada = null
+  ) => {
     try {
-      const escalaInfo = DateUtils.obterEscalaInfo(escalaAtual);
+      const escalaInfo = DateUtils.obterEscalaInfo(
+        escalaAtual,
+        escalaPersonalizada
+      );
       const pdf = new jsPDF();
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
